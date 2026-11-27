@@ -85,8 +85,19 @@ describe('marketBalance', () => {
       [kg(350), kg(250, 250, 250, { synthetic: true })],
     )!;
     expect(b.residual.p50).toBe(400);
-    expect(b.inflow.synthetic).toBe(true); // any synthetic input marks the result
     expect(b.residual.basis).toBe('derived');
+  });
+
+  it('keeps real inflow real when the known draws are synthetic', () => {
+    const b = marketBalance(
+      'DE',
+      [kg(918)],
+      [kg(731, 731, 731, { synthetic: true, confidence: 0.9 })],
+    )!;
+    expect(b.inflow.synthetic).toBe(false);
+    expect(b.inflow.confidence).toBe(0.95);
+    expect(b.knownDraws.synthetic).toBe(true);
+    expect(b.residual.synthetic).toBe(true); // combines both, so it is partly invented
   });
 
   it('keeps a negative residual: draws above inflow come from stock or unseen supply', () => {

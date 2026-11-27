@@ -111,23 +111,26 @@ export function marketBalance(
   draws: readonly Quantity[],
 ): MarketBalance | null {
   if (inflows.length === 0) return null;
-  const all = [...inflows, ...draws];
-  const prov = derivedProvenance(all, BALANCE_RULE);
   const unit = inflows[0]!.unit;
   const sum = (qs: readonly Quantity[], pick: (q: Quantity) => number) =>
     qs.reduce((a, q) => a + pick(q), 0);
-  const total = (qs: readonly Quantity[]) => ({
-    ...prov,
+  // Each figure carries the provenance of its own inputs: real imports stay real even when
+  // the known draws are synthetic. Only the residual combines both.
+  const total = (qs: readonly Quantity[]): Quantity => ({
+    ...derivedProvenance(qs, BALANCE_RULE),
     unit,
     p10: sum(qs, (q) => q.p10),
     p50: sum(qs, (q) => q.p50),
     p90: sum(qs, (q) => q.p90),
   });
   const inflow = total(inflows);
-  const knownDraws = total(draws);
+  const knownDraws: Quantity =
+    draws.length > 0
+      ? total(draws)
+      : { ...inflow, p10: 0, p50: 0, p90: 0, confidence: inflow.confidence };
   // Interval subtraction: lowest residual = lowest inflow - highest draws.
-  const residual = {
-    ...prov,
+  const residual: Quantity = {
+    ...derivedProvenance([...inflows, ...draws], BALANCE_RULE),
     unit,
     p10: inflow.p10 - knownDraws.p90,
     p50: inflow.p50 - knownDraws.p50,
