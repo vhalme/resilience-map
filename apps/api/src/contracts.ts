@@ -1,4 +1,12 @@
-import { QuantitySchema } from '@resmap/shared';
+import {
+  ErrorResponse,
+  ImportsQuery,
+  ImportsResponse,
+  ImportsSeriesQuery,
+  ImportsSeriesResponse,
+  MarketParams,
+  QuantitySchema,
+} from '@resmap/shared';
 import { z } from 'zod';
 
 /**
@@ -19,54 +27,14 @@ export const DemoValueResponse = z.object({
   value: QuantitySchema,
 });
 
-export const ErrorResponse = z.object({ error: z.string() });
-
-const Month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'month as YYYY-MM');
-
-export const MarketParams = z.object({
-  /** ISO alpha-2 country code of an EU member state, or EU for the Union as a whole */
-  market: z.string().regex(/^([A-Z]{2}|EU)$/),
-  material: z.enum(['gallium']),
-});
-
-const Measure = z.enum(['volume', 'value']).default('volume');
-const AsOf = z.iso.datetime({ offset: true }).optional();
-
-export const ImportsQuery = z.object({ month: Month, measure: Measure, asOf: AsOf });
-
-const OriginImport = z.object({ origin: z.string(), value: QuantitySchema, share: QuantitySchema });
-
-export const ImportsResponse = z.object({
-  market: z.string(),
-  material: z.string(),
-  month: Month,
-  measure: z.enum(['volume', 'value']),
-  total: QuantitySchema,
-  byOrigin: z.array(OriginImport),
-  top: z.object({ origin: z.string(), share: QuantitySchema }),
-  hhi: QuantitySchema,
-});
-
-export const ImportsSeriesQuery = z.object({
-  from: Month,
-  to: Month,
-  measure: Measure,
-  asOf: AsOf,
-});
-
-export const ImportsSeriesResponse = z.object({
-  market: z.string(),
-  material: z.string(),
-  measure: z.enum(['volume', 'value']),
-  months: z.array(
-    z.object({
-      month: Month,
-      /** null when nothing was imported that month */
-      total: QuantitySchema.nullable(),
-      byOrigin: z.array(OriginImport),
-    }),
-  ),
-});
+export {
+  ErrorResponse,
+  ImportsQuery,
+  ImportsResponse,
+  ImportsSeriesQuery,
+  ImportsSeriesResponse,
+  MarketParams,
+};
 
 export const routes = [
   { method: 'GET', url: '/api/health', response: { 200: HealthResponse } },
