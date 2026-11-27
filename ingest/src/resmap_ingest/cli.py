@@ -1,0 +1,57 @@
+"""resmap-ingest comext --from 202301 --to 202609 [--cache DIR]"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+import psycopg
+
+from . import comext
+from .db import append_all, ensure_source
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="resmap-ingest")
+    sub = parser.add_subparsers(dest="command", required=True)
+    c = sub.add_parser("comext", help="EU gallium imports from Eurostat Comext")
+    c.add_argument("--from", dest="start", required=True, help="first month, YYYYMM")
+    c.add_argument("--to", dest="end", required=True, help="last month, YYYYMM")
+    c.add_argument("--cache", type=Path, default=Path("data/raw/comext"))
+    c.add_argument(
+        "--keep-archives",
+        action="store_true",
+        help="keep downloaded archives (30-45 MB each); deleted after loading by default",
+    )
+    args = parser.parse_args(argv)
+
+    url = os.environ.get("DATABASE_URL")
+    if not url:
+        print("DATABASE_URL is not set", file=sys.stderr)
+        return 2
+
+    with psycopg.connect(url) as conn:
+        ensure_source(conn, comext.SOURCE)
+        conn.commit()
+        listing = comext.published_dates()
+        for month in comext.months(args.start, args.end):
+            published = listing.get(month)
+            if published is None:
+                print(f"{month}: not in the Eurostat listing, skipped", file=sys.stderr)
+                continue
+            archive = comext.download(month, published, args.cache)
+            with tempfile.TemporaryDirectory() as tmp:
+                dat = comext.extract(archive, Path(tmp))
+                flows = comext.read_imports(dat)
+            n = append_all(conn, comext.to_observations(flows, published))
+            if not args.keep_archives:
+                archive.unlink()
+            print(f"{month}: {len(flows)} flows, {n} observations (published {published:%Y-%m-%d})")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

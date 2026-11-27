@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "check": "pnpm format && pnpm lint && pnpm typecheck && pnpm arch && pnpm test",
+    "check": "pnpm format && pnpm lint && pnpm typecheck && pnpm arch && pnpm test && pnpm check:ingest",
     "format": "prettier --check .",
     "format:fix": "prettier --write .",
     "lint": "eslint .",
@@ -16,7 +16,8 @@
     "test": "vitest run",
     "e2e": "pnpm --filter @resmap/web e2e",
     "db:migrate": "pnpm --filter @resmap/db migrate",
-    "seed": "pnpm --filter @resmap/db seed"
+    "seed": "pnpm --filter @resmap/db seed",
+    "check:ingest": "cd ingest && uv run ruff format --check . && uv run ruff check . && uv run pytest -q"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

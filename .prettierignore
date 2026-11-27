@@ -6,3 +6,4 @@ README.md
 **/dist/
 **/playwright-report/
 **/test-results/
+ingest/

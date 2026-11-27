@@ -40,11 +40,12 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - uses: astral-sh/setup-uv@v10
       - run: pnpm install --frozen-lockfile
       - name: Migrate the test database
         run: pnpm db:migrate
-      # Database tests are skipped when DATABASE_URL is unset; here it is always set,
-      # so `pnpm check` runs them against real Postgres.
+      # Database tests (TypeScript and Python) are skipped when DATABASE_URL is unset; here
+      # it is always set, so `pnpm check` runs them against real Postgres.
       - run: pnpm check
 
   e2e:
