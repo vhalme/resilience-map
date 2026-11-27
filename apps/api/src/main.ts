@@ -1,7 +1,12 @@
 import {
   createDb,
   latestObservation,
+  countryGraph,
   coveredMonths,
+  getScenarioRun,
+  insertScenarioRun,
+  latestCoveredMonths,
+  latestForMonths,
   latestForMonth,
   materialLinks,
   neighbourhood,
@@ -40,6 +45,11 @@ const app = buildApp({
   observationsOf: (q) => observationsOf(db, q),
   startNodes: (country) => startNodes(db, country),
   materialLinks: () => materialLinks(db),
+  countryGraph: (country) => countryGraph(db, country),
+  latestCoveredMonths: (q) => latestCoveredMonths(db, q),
+  latestForMonths: (q) => latestForMonths(db, q),
+  insertScenarioRun: (run) => insertScenarioRun(db, run),
+  getScenarioRun: (id) => getScenarioRun(db, id),
 });
 
 app.addHook('onClose', () => db.destroy());

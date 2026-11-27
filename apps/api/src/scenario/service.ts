@@ -1,0 +1,361 @@
+import type { CountryNode, GraphEdge, GraphNode, Observation } from '@resmap/db';
+import {
+  materialStages,
+  simulateWithBounds,
+  spread,
+  type BoundsRun,
+  type SimInflow,
+  type SimInput,
+  type SimMarket,
+  type SimSite,
+} from '@resmap/domain';
+import type { Quantity, ScenarioRequestBody, ScenarioResponseBody } from '@resmap/shared';
+
+/**
+ * Builds a scenario from the stored network, runs it with bounds, and shapes the result
+ * (SPEC C2). Everything a run depends on is in `ScenarioData` plus the request, so the
+ * same data and request always give the same result (reproducibility, principle 7).
+ */
+
+export const ENGINE_VERSION = 'scenario-engine@1';
+const TRADE_SOURCE = 'eurostat-comext';
+const BASELINE_MONTHS = 12;
+const DEFAULT_STOCK_WEEKS = 4;
+const DEFAULT_UNATTRIBUTED_WEEKS = 3;
+
+export interface ScenarioData {
+  graph: { nodes: CountryNode[]; edges: GraphEdge[]; foreign: GraphNode[] };
+  links: { from: string; to: string }[];
+  /** first days of the baseline months, oldest first */
+  months: string[];
+  /** volume observations for the graph's edges in those months */
+  volumes: Observation[];
+}
+
+export interface ScenarioSource {
+  countryGraph(country: string): Promise<ScenarioData['graph']>;
+  materialLinks(): Promise<{ from: string; to: string }[]>;
+  latestCoveredMonths(q: {
+    sourceId: string;
+    material: string;
+    n: number;
+    asOf?: Date;
+  }): Promise<string[]>;
+  latestForMonths(q: {
+    subjectIds: string[];
+    field: string;
+    fromMonth: string;
+    toMonth: string;
+    asOf?: Date;
+  }): Promise<Observation[]>;
+}
+
+export async function loadScenarioData(
+  src: ScenarioSource,
+  req: ScenarioRequestBody,
+  asOf: Date,
+): Promise<ScenarioData> {
+  const graph = await src.countryGraph(req.country);
+  const links = await src.materialLinks();
+  const months = await src.latestCoveredMonths({
+    sourceId: TRADE_SOURCE,
+    material: req.material,
+    n: BASELINE_MONTHS,
+    asOf,
+  });
+  if (months.length === 0)
+    throw new Error(`no ${req.material} data loaded as of ${asOf.toISOString()}`);
+  const volumes = await src.latestForMonths({
+    subjectIds: graph.edges.map((e) => e.id),
+    field: 'volume',
+    fromMonth: months[0]!,
+    toMonth: months.at(-1)!,
+    asOf,
+  });
+  return { graph, links, months, volumes };
+}
+
+interface Built {
+  input: SimInput;
+  names: Map<
+    string,
+    { name: string; kind: 'site' | 'unattributed'; sector: string | null; synthetic: boolean }
+  >;
+  marketMaterial: Map<string, string>;
+  inflowOrigin: Map<string, string>;
+  /** weekly baseline per edge, kg */
+  weekly: Map<string, number>;
+  syntheticEdges: Set<string>;
+  confidence: number;
+}
+
+/** Simulation input from the stored network: 12-month mean volumes as weekly baselines. */
+export function buildInput(data: ScenarioData, req: ScenarioRequestBody): Built {
+  const { graph, months, volumes } = data;
+  // A covered month without an observation for a trade edge means nothing was traded:
+  // the mean over all baseline months counts it as zero.
+  const sums = new Map<string, number>();
+  for (const o of volumes) sums.set(o.subject_id, (sums.get(o.subject_id) ?? 0) + o.p50);
+  const weekly = new Map(
+    graph.edges.map((e) => [e.id, (((sums.get(e.id) ?? 0) / months.length) * 12) / 52]),
+  );
+  const syntheticEdges = new Set(graph.edges.filter((e) => e.synthetic).map((e) => e.id));
+  const confidence = volumes.length ? Math.min(...volumes.map((o) => o.trust)) : 0;
+
+  const markets = graph.nodes.filter((n) => n.kind === 'market');
+  const marketIds = new Set(markets.map((m) => m.id));
+  const stages = materialStages(
+    [
+      ...new Set([
+        ...markets.map((m) => m.material_id!),
+        ...data.links.flatMap((l) => [l.from, l.to]),
+      ]),
+    ],
+    data.links,
+  );
+  const simMarkets: SimMarket[] = markets.map((m) => ({
+    id: m.id,
+    stage: stages.get(m.material_id!) ?? 0,
+    stock: 0,
+  }));
+  const marketMaterial = new Map(markets.map((m) => [m.id, m.material_id!]));
+
+  const foreignCountry = new Map(graph.foreign.map((n) => [n.id, n.country]));
+  const inflows: SimInflow[] = graph.edges
+    .filter(
+      (e) => e.kind === 'trade' && marketIds.has(e.to_node) && foreignCountry.has(e.from_node),
+    )
+    .map((e) => ({ id: e.id, to: e.to_node, weekly: weekly.get(e.id) ?? 0 }));
+  const inflowOrigin = new Map(
+    inflows.map((f) => [
+      f.id,
+      foreignCountry.get(graph.edges.find((e) => e.id === f.id)!.from_node)!,
+    ]),
+  );
+
+  const stockWeeks = (key: string, fallback: number) => req.stockWeeks[key] ?? fallback;
+  const names: Built['names'] = new Map();
+  const sites: SimSite[] = [];
+  for (const s of graph.nodes.filter((n) => n.kind === 'site')) {
+    const draw = graph.edges.find((e) => e.kind === 'draw' && e.to_node === s.id);
+    if (!draw) continue; // a site without a known input can't be simulated
+    const output = graph.edges.find(
+      (e) => e.kind === 'output' && e.from_node === s.id && marketIds.has(e.to_node),
+    );
+    const demand = weekly.get(draw.id) ?? 0;
+    sites.push({
+      id: s.id,
+      drawsFrom: draw.from_node,
+      demand,
+      stock: demand * stockWeeks(s.sector_id ?? '', DEFAULT_STOCK_WEEKS),
+      priority: s.sector_priority ?? false,
+      outputTo: output?.to_node,
+    });
+    names.set(s.id, { name: s.name, kind: 'site', sector: s.sector_name, synthetic: s.synthetic });
+  }
+
+  // Unattributed buyers: whatever enters a market that no known site draws.
+  for (const m of markets) {
+    const into = graph.edges
+      .filter((e) => e.to_node === m.id)
+      .reduce((a, e) => a + (weekly.get(e.id) ?? 0), 0);
+    const known = sites.filter((s) => s.drawsFrom === m.id).reduce((a, s) => a + s.demand, 0);
+    const demand = Math.max(0, into - known);
+    if (demand <= 0) continue;
+    const id = `unattributed:${m.id}`;
+    sites.push({
+      id,
+      drawsFrom: m.id,
+      demand,
+      stock: demand * stockWeeks('unattributed', DEFAULT_UNATTRIBUTED_WEEKS),
+      priority: false,
+    });
+    // Derived from the known draws: synthetic if any of them is.
+    const fromSynthetic = sites.some((x) => x.drawsFrom === m.id && names.get(x.id)?.synthetic);
+    names.set(id, {
+      name: 'Unattributed buyers',
+      kind: 'unattributed',
+      sector: null,
+      synthetic: fromSynthetic,
+    });
+  }
+
+  const shocked = inflows
+    .filter((f) => inflowOrigin.get(f.id) === req.shock.origin)
+    .map((f) => f.id);
+  return {
+    input: {
+      markets: simMarkets,
+      sites,
+      inflows,
+      shock: {
+        inflowIds: shocked,
+        remaining: req.shock.remaining,
+        fromWeek: req.shock.fromWeek,
+        weeks: req.shock.weeks,
+      },
+      rule: req.rule,
+      horizon: req.horizon,
+    },
+    names,
+    marketMaterial,
+    inflowOrigin,
+    weekly,
+    syntheticEdges,
+    confidence,
+  };
+}
+
+/** '2026-09-01' -> '2026-09-30' */
+function monthEnd(firstDay: string): string {
+  const d = new Date(`${firstDay}T00:00:00Z`);
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+}
+
+function addDays(isoDate: string, days: number): string {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Runs the scenario and shapes the result; deterministic for the same data and request. */
+export function runScenario(
+  data: ScenarioData,
+  req: ScenarioRequestBody,
+  meta: { id: string; asOf: Date },
+): Omit<ScenarioResponseBody, 'id'> & { id: string } {
+  const built = buildInput(data, req);
+  const runs: BoundsRun = simulateWithBounds(built.input);
+  const start = meta.asOf.toISOString().slice(0, 10);
+  const receivedAt = meta.asOf.toISOString();
+  const source = { id: `rule:${ENGINE_VERSION}`, name: 'Scenario engine (v1)' };
+
+  const q = (
+    v: [number, number, number],
+    unit: string,
+    synthetic: boolean,
+    week: number | null,
+  ): Quantity => ({
+    p10: v[0],
+    p50: v[1],
+    p90: v[2],
+    unit,
+    confidence: built.confidence,
+    basis: 'inferred',
+    synthetic,
+    source,
+    period:
+      week === null
+        ? { start: data.months[0]!, end: monthEnd(data.months.at(-1)!), fromSource: true }
+        : { start: addDays(start, 7 * week), end: addDays(start, 7 * week + 6), fromSource: true },
+    receivedAt,
+  });
+  const siteValue = (week: number, id: string, field: 'received' | 'used' | 'short' | 'stock') =>
+    spread(
+      runs.central.weeks[week]!.sites[id]![field],
+      runs.low.weeks[week]!.sites[id]![field],
+      runs.high.weeks[week]!.sites[id]![field],
+    );
+
+  const sites = built.input.sites.map((s) => {
+    const info = built.names.get(s.id)!;
+    const tts = [runs.central, runs.low, runs.high].map((r) => r.timeToSurvive[s.id] ?? null);
+    const anyShort = tts.some((t) => t !== null);
+    const asWeeks = tts.map((t) => t ?? req.horizon) as [number, number, number];
+    return {
+      id: s.id,
+      name: info.name,
+      kind: info.kind,
+      market: s.drawsFrom,
+      sector: info.sector,
+      priority: s.priority,
+      synthetic: info.synthetic,
+      demand: q([s.demand, s.demand, s.demand], 'kg/week', info.synthetic, null),
+      timeToSurvive: anyShort
+        ? q(spread(asWeeks[0], asWeeks[1], asWeeks[2]), 'weeks', info.synthetic, null)
+        : null,
+      weeks: runs.central.weeks.map((w) => ({
+        week: w.week,
+        received: q(siteValue(w.week, s.id, 'received'), 'kg/week', info.synthetic, w.week),
+        used: q(siteValue(w.week, s.id, 'used'), 'kg/week', info.synthetic, w.week),
+        short: q(siteValue(w.week, s.id, 'short'), 'kg/week', info.synthetic, w.week),
+        stock: q(siteValue(w.week, s.id, 'stock'), 'kg', info.synthetic, w.week),
+      })),
+    };
+  });
+
+  const syntheticMarket = (id: string) =>
+    data.graph.edges.some((e) => e.to_node === id && built.syntheticEdges.has(e.id));
+  const markets = built.input.markets.map((m) => ({
+    id: m.id,
+    material: built.marketMaterial.get(m.id)!,
+    weeks: runs.central.weeks.map((w) => {
+      const val = (f: 'supply' | 'demand') =>
+        spread(
+          w.markets[m.id]![f],
+          runs.low.weeks[w.week]!.markets[m.id]![f],
+          runs.high.weeks[w.week]!.markets[m.id]![f],
+        );
+      return {
+        week: w.week,
+        supply: q(val('supply'), 'kg/week', syntheticMarket(m.id), w.week),
+        demand: q(
+          val('demand'),
+          'kg/week',
+          syntheticMarket(m.id) || sites.some((s) => s.market === m.id && s.synthetic),
+          w.week,
+        ),
+      };
+    }),
+  }));
+
+  const materials = [...new Set(built.input.markets.map((m) => built.marketMaterial.get(m.id)!))];
+  const gaps = materials.map((material) => {
+    const users = sites.filter((s) => built.marketMaterial.get(s.market) === material);
+    return {
+      material,
+      weeks: runs.central.weeks.map((w) => {
+        const sum = (r: BoundsRun['central']) =>
+          users.reduce((a, s) => a + r.weeks[w.week]!.sites[s.id]!.short, 0);
+        return {
+          week: w.week,
+          short: q(
+            spread(sum(runs.central), sum(runs.low), sum(runs.high)),
+            'kg/week',
+            users.some((s) => s.synthetic),
+            w.week,
+          ),
+        };
+      }),
+    };
+  });
+
+  return {
+    id: meta.id,
+    asOf: meta.asOf.toISOString(),
+    engineVersion: ENGINE_VERSION,
+    start,
+    baselineMonths: data.months.map((m) => m.slice(0, 7)),
+    assumptions: {
+      country: req.country,
+      material: req.material,
+      shock: req.shock,
+      rule: req.rule,
+      horizon: req.horizon,
+      stockWeeks: req.stockWeeks,
+    },
+    inflows: built.input.inflows.map((f) => {
+      const w = built.weekly.get(f.id) ?? 0;
+      return {
+        id: f.id,
+        origin: built.inflowOrigin.get(f.id)!,
+        market: f.to,
+        weekly: q([w, w, w], 'kg/week', false, null),
+        shocked: built.input.shock?.inflowIds.includes(f.id) ?? false,
+      };
+    }),
+    markets,
+    sites,
+    gaps,
+  };
+}

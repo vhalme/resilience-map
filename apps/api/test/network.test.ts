@@ -76,6 +76,11 @@ const reader: ObservationReader = {
   observationsOf: (q) => Promise.resolve([obs(q.subjectId, 14, false)]),
   startNodes: () => Promise.resolve(nodes),
   materialLinks: () => Promise.resolve([]),
+  countryGraph: () => Promise.resolve({ nodes: [], edges: [], foreign: [] }),
+  latestCoveredMonths: () => Promise.resolve([]),
+  latestForMonths: () => Promise.resolve([]),
+  insertScenarioRun: (r) => Promise.resolve(r.id),
+  getScenarioRun: () => Promise.resolve(undefined),
 };
 
 describe('GET /api/network', () => {

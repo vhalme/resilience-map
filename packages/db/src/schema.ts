@@ -98,6 +98,16 @@ export interface EdgeTable {
   synthetic: boolean;
 }
 
+export interface ScenarioRunTable {
+  id: ColumnType<string, string, never>;
+  created_at: Generated<Date>;
+  created_by: string | null;
+  as_of: ColumnType<Date, string, never>;
+  engine_version: string;
+  assumptions: ColumnType<unknown, string, never>;
+  result: ColumnType<unknown, string, never>;
+}
+
 export interface Database {
   source: SourceTable;
   observation: ObservationTable;
@@ -109,4 +119,5 @@ export interface Database {
   node: NodeTable;
   site_material: SiteMaterialTable;
   edge: EdgeTable;
+  scenario_run: ScenarioRunTable;
 }

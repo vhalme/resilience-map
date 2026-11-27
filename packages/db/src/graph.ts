@@ -109,3 +109,44 @@ export async function materialLinks(db: Kysely<Database>): Promise<{ from: strin
     .where('kind', '=', 'input_to')
     .execute();
 }
+
+export type CountryNode = GraphNode & { sector_priority: boolean | null };
+
+/**
+ * A country's network for a scenario: its markets and sites, and every edge that ends in
+ * one of them (trade from abroad, draws, outputs). Exports out of the country are left out
+ * (SPEC 7).
+ */
+export async function countryGraph(
+  db: Kysely<Database>,
+  country: string,
+): Promise<{ nodes: CountryNode[]; edges: GraphEdge[]; foreign: GraphNode[] }> {
+  const nodes = await db
+    .selectFrom('node')
+    .leftJoin('company', 'company.id', 'node.company_id')
+    .leftJoin('sector', 'sector.id', 'node.sector_id')
+    .selectAll('node')
+    .select([
+      'company.name as company_name',
+      'sector.name as sector_name',
+      'sector.priority as sector_priority',
+    ])
+    .where('node.country', '=', country)
+    .execute();
+  const ids = nodes.map((n) => n.id);
+  if (ids.length === 0) return { nodes: [], edges: [], foreign: [] };
+  const edges = await db.selectFrom('edge').selectAll().where('to_node', 'in', ids).execute();
+  const foreignIds = [...new Set(edges.map((e) => e.from_node))].filter((id) => !ids.includes(id));
+  const foreign =
+    foreignIds.length === 0
+      ? []
+      : await db
+          .selectFrom('node')
+          .leftJoin('company', 'company.id', 'node.company_id')
+          .leftJoin('sector', 'sector.id', 'node.sector_id')
+          .selectAll('node')
+          .select(['company.name as company_name', 'sector.name as sector_name'])
+          .where('node.id', 'in', foreignIds)
+          .execute();
+  return { nodes, edges, foreign };
+}

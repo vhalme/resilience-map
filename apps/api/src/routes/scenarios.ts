@@ -1,0 +1,46 @@
+import { randomUUID } from 'node:crypto';
+import { ScenarioParams, ScenarioRequest, ScenarioResponse } from '@resmap/shared';
+import type { FastifyInstance } from 'fastify';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { ErrorResponse } from '../contracts.ts';
+import type { ObservationReader } from '../reader.ts';
+import { ENGINE_VERSION, loadScenarioData, runScenario } from '../scenario/service.ts';
+
+export function registerScenarioRoutes(app: FastifyInstance, reader: ObservationReader): void {
+  const typed = app.withTypeProvider<ZodTypeProvider>();
+
+  typed.post(
+    '/api/scenarios',
+    { schema: { body: ScenarioRequest, response: { 201: ScenarioResponse, 422: ErrorResponse } } },
+    async (req, reply) => {
+      const asOf = req.body.asOf ? new Date(req.body.asOf) : new Date();
+      let data;
+      try {
+        data = await loadScenarioData(reader, req.body, asOf);
+      } catch (e) {
+        return reply
+          .code(422)
+          .send({ error: e instanceof Error ? e.message : 'cannot build scenario' });
+      }
+      const result = runScenario(data, req.body, { id: randomUUID(), asOf });
+      await reader.insertScenarioRun({
+        id: result.id,
+        asOf,
+        engineVersion: ENGINE_VERSION,
+        assumptions: { ...req.body, asOf: asOf.toISOString() },
+        result,
+      });
+      return reply.code(201).send(result);
+    },
+  );
+
+  typed.get(
+    '/api/scenarios/:id',
+    { schema: { params: ScenarioParams, response: { 200: ScenarioResponse, 404: ErrorResponse } } },
+    async (req, reply) => {
+      const run = await reader.getScenarioRun(req.params.id);
+      if (!run) return reply.code(404).send({ error: 'no such scenario run' });
+      return ScenarioResponse.parse(run.result);
+    },
+  );
+}

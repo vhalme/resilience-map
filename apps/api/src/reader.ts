@@ -1,7 +1,8 @@
-import type { GraphEdge, GraphNode, Observation, TradeQuery } from '@resmap/db';
+import type { GraphEdge, GraphNode, Observation, ScenarioRun, TradeQuery } from '@resmap/db';
+import type { ScenarioSource } from './scenario/service.ts';
 
 /** What the routes need from storage; the real one wraps @resmap/db, tests use a fake. */
-export interface ObservationReader {
+export interface ObservationReader extends ScenarioSource {
   latest(
     subjectKind: Observation['subject_kind'],
     subjectId: string,
@@ -30,4 +31,12 @@ export interface ObservationReader {
   observationsOf(q: { subjectId: string; field: string; asOf?: Date }): Promise<Observation[]>;
   startNodes(country: string): Promise<GraphNode[]>;
   materialLinks(): Promise<{ from: string; to: string }[]>;
+  insertScenarioRun(run: {
+    id: string;
+    asOf: Date;
+    engineVersion: string;
+    assumptions: unknown;
+    result: unknown;
+  }): Promise<string>;
+  getScenarioRun(id: string): Promise<ScenarioRun | undefined>;
 }

@@ -12,6 +12,7 @@ import {
   NetworkResponse,
   StartNodesQuery,
   StartNodesResponse,
+  ScenarioResponse,
 } from '@resmap/shared';
 import { z } from 'zod';
 
@@ -81,5 +82,15 @@ export const routes = [
     url: '/api/evidence',
     querystring: EvidenceQuery,
     response: { 200: EvidenceResponse },
+  },
+  {
+    method: 'POST',
+    url: '/api/scenarios',
+    response: { 201: ScenarioResponse, 422: ErrorResponse },
+  },
+  {
+    method: 'GET',
+    url: '/api/scenarios/:id',
+    response: { 200: ScenarioResponse, 404: ErrorResponse },
   },
 ] as const;

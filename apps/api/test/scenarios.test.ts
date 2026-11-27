@@ -1,0 +1,205 @@
+import type { CountryNode, GraphEdge, GraphNode, Observation, ScenarioRun } from '@resmap/db';
+import { parseTradeEdge } from '@resmap/db';
+import { ScenarioRequest, ScenarioResponse, type ScenarioResponseBody } from '@resmap/shared';
+import { describe, expect, it } from 'vitest';
+import { buildApp, type ObservationReader } from '../src/app.ts';
+import { loadScenarioData, runScenario } from '../src/scenario/service.ts';
+
+process.env.NODE_ENV = 'test';
+
+// Invented network: CN 300 + JP 100 kg/month into Germany's gallium market; a synthetic
+// plant draws 260 (65%) and outputs wafers; a synthetic radar maker (priority) draws 200.
+const market = (country: string, material: string): CountryNode => ({
+  id: `market:${country}:${material}`,
+  kind: 'market',
+  country,
+  material_id: material,
+  company_id: null,
+  sector_id: null,
+  name: `${country} ${material}`,
+  synthetic: false,
+  company_name: null,
+  sector_name: null,
+  sector_priority: null,
+});
+const site = (id: string, sector: string, priority: boolean): CountryNode => ({
+  id,
+  kind: 'site',
+  country: 'DE',
+  material_id: null,
+  company_id: 'company:demo',
+  sector_id: sector,
+  name: `Demo ${id}`,
+  synthetic: true,
+  company_name: 'Demo Co',
+  sector_name: sector,
+  sector_priority: priority,
+});
+const edge = (
+  from: string,
+  to: string,
+  kind: GraphEdge['kind'],
+  material: string,
+  synthetic = false,
+): GraphEdge => ({
+  id: `${from}->${to}`,
+  from_node: from,
+  to_node: to,
+  material_id: material,
+  kind,
+  synthetic,
+});
+
+const nodes = [
+  market('DE', 'gallium'),
+  market('DE', 'gaas_wafer'),
+  site('site:plant', 'semiconductors', false),
+  site('site:radar', 'defence', true),
+];
+const foreign: GraphNode[] = [market('CN', 'gallium'), market('JP', 'gallium')];
+const edges = [
+  edge('market:CN:gallium', 'market:DE:gallium', 'trade', 'gallium'),
+  edge('market:JP:gallium', 'market:DE:gallium', 'trade', 'gallium'),
+  edge('market:DE:gallium', 'site:plant', 'draw', 'gallium', true),
+  edge('site:plant', 'market:DE:gaas_wafer', 'output', 'gaas_wafer', true),
+  edge('market:DE:gaas_wafer', 'site:radar', 'draw', 'gaas_wafer', true),
+];
+const monthly: Record<string, number> = {
+  'market:CN:gallium->market:DE:gallium': 300,
+  'market:JP:gallium->market:DE:gallium': 100,
+  'market:DE:gallium->site:plant': 260,
+  'site:plant->market:DE:gaas_wafer': 260,
+  'market:DE:gaas_wafer->site:radar': 200,
+};
+const months = ['2026-08-01', '2026-09-01'];
+const obs = (subject: string, month: string): Observation => ({
+  id: `${subject}${month}`,
+  subject_kind: 'edge',
+  subject_id: subject,
+  field: 'volume',
+  material_id: 'gallium',
+  p10: monthly[subject]!,
+  p50: monthly[subject]!,
+  p90: monthly[subject]!,
+  unit: 'kg/month',
+  period_start: month,
+  period_end: month,
+  period_from_source: true,
+  received_at: new Date('2026-11-13T08:58:02Z'),
+  source_id: 'eurostat-comext',
+  trust: subject.includes('site:') ? 0.9 : 0.95,
+  basis: 'reported',
+  synthetic: subject.includes('site:'),
+  request_id: null,
+  created_at: new Date('2026-11-27T00:00:00Z'),
+});
+
+const stored = new Map<string, ScenarioRun>();
+const reader: ObservationReader = {
+  latest: () => Promise.resolve(undefined),
+  sourceName: (id) => Promise.resolve(id),
+  tradeFlows: () => Promise.resolve([]),
+  parseTradeEdge,
+  coveredMonths: () => Promise.resolve(new Set<string>()),
+  neighbourhood: () => Promise.resolve({ nodes: [], edges: [] }),
+  latestForMonth: () => Promise.resolve([]),
+  observationsOf: () => Promise.resolve([]),
+  startNodes: () => Promise.resolve([]),
+  materialLinks: () => Promise.resolve([{ from: 'gallium', to: 'gaas_wafer' }]),
+  countryGraph: () => Promise.resolve({ nodes, edges, foreign }),
+  latestCoveredMonths: () => Promise.resolve(months),
+  latestForMonths: () => Promise.resolve(edges.flatMap((e) => months.map((m) => obs(e.id, m)))),
+  insertScenarioRun: (r) => {
+    stored.set(r.id, {
+      id: r.id,
+      created_at: new Date(),
+      created_by: null,
+      as_of: r.asOf,
+      engine_version: r.engineVersion,
+      assumptions: r.assumptions,
+      result: JSON.parse(JSON.stringify(r.result)) as unknown,
+    });
+    return Promise.resolve(r.id);
+  },
+  getScenarioRun: (id) => Promise.resolve(stored.get(id)),
+};
+
+const request = {
+  shock: { origin: 'CN', remaining: 0 },
+  rule: 'pro_rata',
+  horizon: 12,
+  asOf: '2026-11-27T00:00:00Z',
+};
+
+async function post(payload: Record<string, unknown>) {
+  const res = await buildApp(reader).inject({ method: 'POST', url: '/api/scenarios', payload });
+  // Parsing validates the response against the contract as well as typing it.
+  const body: ScenarioResponseBody = ScenarioResponse.parse(res.json());
+  return { status: res.statusCode, body };
+}
+
+describe('POST /api/scenarios', () => {
+  it('stops China, keeps Japan, and names who runs short when', async () => {
+    const { status, body } = await post(request);
+    expect(status).toBe(201);
+    const cn = body.inflows.find((f) => f.origin === 'CN')!;
+    expect(cn.shocked).toBe(true);
+    expect(body.inflows.find((f) => f.origin === 'JP')!.shocked).toBe(false);
+    // 400 kg/month in, the plant draws 260: 140 unattributed buyers share the loss
+    expect(body.sites.map((s) => s.kind).sort()).toEqual([
+      'site',
+      'site',
+      'unattributed',
+      'unattributed',
+    ]);
+    const plant = body.sites.find((s) => s.id === 'site:plant')!;
+    expect(plant.synthetic).toBe(true);
+    // Japan still delivers 25% of supply, so pro rata the plant loses 75% of its intake:
+    // 4 weeks of stock (the default) last 4 / 0.75 = 5.3 weeks -> first short in week 5.
+    expect(plant.timeToSurvive!.p50).toBe(5);
+    expect(plant.timeToSurvive!.p10).toBeLessThan(plant.timeToSurvive!.p90); // bounds
+    expect(plant.weeks[0]!.short.basis).toBe('inferred'); // model output
+  });
+
+  it('serves priority users first when the rule says so', async () => {
+    const pro = await post({
+      ...request,
+      stockWeeks: { semiconductors: 0, defence: 0, unattributed: 0 },
+    });
+    const pri = await post({
+      ...request,
+      rule: 'priority',
+      stockWeeks: { semiconductors: 0, defence: 0, unattributed: 0 },
+    });
+    const radarShort = (b: ScenarioResponseBody) =>
+      b.sites.find((s) => s.id === 'site:radar')!.weeks[0]!.short.p50;
+    expect(radarShort(pri.body)).toBeLessThan(radarShort(pro.body));
+  });
+
+  it('answers 422 when no data is loaded', async () => {
+    const empty = { ...reader, latestCoveredMonths: () => Promise.resolve([]) };
+    const res = await buildApp(empty).inject({
+      method: 'POST',
+      url: '/api/scenarios',
+      payload: request,
+    });
+    expect(res.statusCode).toBe(422);
+  });
+});
+
+describe('reproducibility (SPEC C2: reopening recomputes identical results)', () => {
+  it('recomputes a stored run from its stored assumptions to the same result', async () => {
+    const { body } = await post(request);
+    const run = stored.get(body.id)!;
+    const assumptions = ScenarioRequest.parse(run.assumptions);
+    const asOf = new Date(assumptions.asOf!);
+    const again = runScenario(await loadScenarioData(reader, assumptions, asOf), assumptions, {
+      id: body.id,
+      asOf,
+    });
+    expect(JSON.parse(JSON.stringify(again))).toEqual(run.result);
+
+    const reopened = await buildApp(reader).inject(`/api/scenarios/${body.id}`);
+    expect(reopened.json()).toEqual(run.result);
+  });
+});
