@@ -88,9 +88,28 @@ def parse_listing(html: str) -> dict[str, datetime]:
     return found
 
 
-def published_dates() -> dict[str, datetime]:
+def published_dates(
+    waits: tuple[float, ...] = (30, 90, 270),
+    sleep: Callable[[float], None] = time.sleep,
+    get: Callable[[], str] | None = None,
+) -> dict[str, datetime]:
+    """The listing, retried: an error page parses to nothing, which must not pass as
+    "no months published"."""
+    read = get or _read_listing
+    for attempt, wait in enumerate((*waits, None)):
+        found = parse_listing(read())
+        if found:
+            return found
+        if wait is None:
+            break
+        print(f"listing unusable (attempt {attempt + 1}), retrying in {wait}s")
+        sleep(wait)
+    raise RuntimeError("Eurostat bulk listing unusable: no monthly files found")
+
+
+def _read_listing() -> str:
     with urllib.request.urlopen(LISTING_URL, timeout=60) as resp:
-        return parse_listing(resp.read().decode("utf-8", errors="replace"))
+        return resp.read().decode("utf-8", errors="replace")
 
 
 SEVEN_ZIP_MAGIC = b"7z\xbc\xaf\x27\x1c"

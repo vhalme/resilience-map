@@ -150,3 +150,15 @@ def test_uses_a_valid_cached_archive_without_downloading(tmp_path: Path):
     comext.download("202206", PUBLISHED, tmp_path, sleep=lambda _: None, fetch=fetch)
     comext.download("202206", PUBLISHED, tmp_path, sleep=lambda _: None, fetch=fetch)
     assert len(calls) == 1
+
+
+def test_an_unusable_listing_is_retried_then_fails():
+    pages = iter([ERROR_PAGE.decode(), ERROR_PAGE.decode()])
+    with pytest.raises(RuntimeError, match="listing unusable"):
+        comext.published_dates(waits=(1,), sleep=lambda _: None, get=lambda: next(pages))
+
+
+def test_a_listing_recovers_after_an_error_page():
+    pages = iter([ERROR_PAGE.decode(), LISTING_SNIPPET])
+    dates = comext.published_dates(waits=(1,), sleep=lambda _: None, get=lambda: next(pages))
+    assert "202601" in dates

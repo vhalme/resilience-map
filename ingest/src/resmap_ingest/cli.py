@@ -45,10 +45,12 @@ def main(argv: list[str] | None = None) -> int:
         ensure_source(conn, comext.SOURCE)
         conn.commit()
         listing = comext.published_dates()
+        missing: list[str] = []
         for month in comext.months(args.start, args.end):
             published = listing.get(month)
             if published is None:
-                print(f"{month}: not in the Eurostat listing, skipped", file=sys.stderr)
+                print(f"{month}: not in the Eurostat listing", file=sys.stderr)
+                missing.append(month)
                 continue
             archive = comext.download(month, published, args.cache)
             with tempfile.TemporaryDirectory() as tmp:
