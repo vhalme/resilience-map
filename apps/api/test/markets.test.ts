@@ -52,6 +52,11 @@ const reader: ObservationReader = {
   },
   parseTradeEdge,
   coveredMonths: () => Promise.resolve(new Set<string>()),
+  neighbourhood: () => Promise.resolve({ nodes: [], edges: [] }),
+  latestForMonth: () => Promise.resolve([]),
+  observationsOf: () => Promise.resolve([]),
+  startNodes: () => Promise.resolve([]),
+  materialLinks: () => Promise.resolve([]),
 };
 
 describe('GET /api/markets/:market/:material/imports', () => {

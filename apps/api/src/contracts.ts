@@ -6,6 +6,12 @@ import {
   ImportsSeriesResponse,
   MarketParams,
   QuantitySchema,
+  EvidenceQuery,
+  EvidenceResponse,
+  NetworkQuery,
+  NetworkResponse,
+  StartNodesQuery,
+  StartNodesResponse,
 } from '@resmap/shared';
 import { z } from 'zod';
 
@@ -57,5 +63,23 @@ export const routes = [
     params: MarketParams,
     querystring: ImportsSeriesQuery,
     response: { 200: ImportsSeriesResponse },
+  },
+  {
+    method: 'GET',
+    url: '/api/network/start-nodes',
+    querystring: StartNodesQuery,
+    response: { 200: StartNodesResponse },
+  },
+  {
+    method: 'GET',
+    url: '/api/network',
+    querystring: NetworkQuery,
+    response: { 200: NetworkResponse, 404: ErrorResponse },
+  },
+  {
+    method: 'GET',
+    url: '/api/evidence',
+    querystring: EvidenceQuery,
+    response: { 200: EvidenceResponse },
   },
 ] as const;

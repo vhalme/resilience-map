@@ -100,3 +100,12 @@ export async function startNodes(db: Kysely<Database>, country: string): Promise
     .orderBy('node.name')
     .execute();
 }
+
+/** `input_to` links between materials, for ordering the steps of the network. */
+export async function materialLinks(db: Kysely<Database>): Promise<{ from: string; to: string }[]> {
+  return db
+    .selectFrom('material_link')
+    .select(['from_material as from', 'to_material as to'])
+    .where('kind', '=', 'input_to')
+    .execute();
+}

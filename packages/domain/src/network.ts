@@ -2,7 +2,7 @@ import type { Quantity } from '@resmap/shared';
 import { derivedProvenance, type Rule } from './provenance.ts';
 
 /**
- * Supply-network layout and market balance (SPEC 5, screen 4).
+ * Supply-network selection, layout and market balance (SPEC 5, screen 4).
  */
 
 export interface LinkRef {
@@ -11,51 +11,80 @@ export interface LinkRef {
 }
 
 /**
- * Column per node: the longest path to it from any source within the shown subgraph, so
- * columns follow the material flow (origins -> market -> users -> next market ...), not
- * the distance from wherever the user started. Cycle-safe: an edge that closes a cycle is
- * ignored for layout (DFS back edge), and every node still gets a column.
+ * Nodes within `steps` links of `start`, following links in both directions. The API
+ * passes only links active in the chosen month, so a link seen once years ago doesn't pull
+ * its countries in.
  */
-export function columns(
-  nodeIds: readonly string[],
-  links: readonly LinkRef[],
-): Map<string, number> {
-  const ids = new Set(nodeIds);
-  const out = new Map<string, string[]>();
-  for (const id of ids) out.set(id, []);
-  for (const l of links) if (ids.has(l.from) && ids.has(l.to)) out.get(l.from)!.push(l.to);
-
-  // Drop back edges found by depth-first search, leaving a DAG.
-  const state = new Map<string, 'open' | 'done'>();
-  const dag = new Map<string, string[]>();
-  const visit = (id: string) => {
-    state.set(id, 'open');
-    const kept: string[] = [];
-    for (const next of out.get(id)!) {
-      if (state.get(next) === 'open') continue; // back edge: closes a cycle
-      kept.push(next);
-      if (!state.has(next)) visit(next);
-    }
-    dag.set(id, kept);
-    state.set(id, 'done');
-  };
-  for (const id of [...ids].sort()) if (!state.has(id)) visit(id);
-
-  // Longest path from a source, in topological order (Kahn).
-  const indegree = new Map([...ids].map((id) => [id, 0]));
-  for (const targets of dag.values())
-    for (const t of targets) indegree.set(t, indegree.get(t)! + 1);
-  const col = new Map([...ids].map((id) => [id, 0]));
-  const queue = [...ids].filter((id) => indegree.get(id) === 0).sort();
-  while (queue.length) {
-    const id = queue.shift()!;
-    for (const t of dag.get(id)!) {
-      col.set(t, Math.max(col.get(t)!, col.get(id)! + 1));
-      indegree.set(t, indegree.get(t)! - 1);
-      if (indegree.get(t) === 0) queue.push(t);
-    }
+export function reachable(start: string, links: readonly LinkRef[], steps: number): Set<string> {
+  const adjacent = new Map<string, string[]>();
+  const add = (a: string, b: string) => adjacent.set(a, [...(adjacent.get(a) ?? []), b]);
+  for (const l of links) {
+    add(l.from, l.to);
+    add(l.to, l.from);
   }
-  return col;
+  const seen = new Set([start]);
+  let frontier = [start];
+  for (let depth = 0; depth < steps; depth++) {
+    const next: string[] = [];
+    for (const id of frontier) {
+      for (const n of adjacent.get(id) ?? []) {
+        if (!seen.has(n)) {
+          seen.add(n);
+          next.push(n);
+        }
+      }
+    }
+    frontier = next;
+  }
+  return seen;
+}
+
+/**
+ * Stage of each material along `input_to` links: gallium 0, wafers 1, amplifiers 2.
+ * Longest path in the material graph; cycle-safe (a revisited material keeps its stage).
+ */
+export function materialStages(
+  materials: readonly string[],
+  inputTo: readonly { from: string; to: string }[],
+): Map<string, number> {
+  const stage = new Map(materials.map((m) => [m, 0]));
+  // At most |materials| relaxation rounds; a cycle can't run longer than that.
+  for (let round = 0; round < materials.length; round++) {
+    let changed = false;
+    for (const l of inputTo) {
+      const s = (stage.get(l.from) ?? 0) + 1;
+      if (stage.has(l.to) && s > stage.get(l.to)! && s < materials.length) {
+        stage.set(l.to, s);
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  return stage;
+}
+
+export interface LayoutNode {
+  id: string;
+  kind: 'market' | 'site';
+  country: string;
+  /** a market's material, or for a site the material it consumes */
+  material: string;
+}
+
+/**
+ * Column by material stage and role, so columns follow the material flow:
+ * for stage s, `3s` = other countries' markets, `3s+1` = the focus country's market,
+ * `3s+2` = sites using that material. Trade among markets of one material (e.g. between
+ * EU members) stays within its column instead of stretching the picture.
+ */
+export function stageColumn(
+  n: LayoutNode,
+  focusCountry: string,
+  stages: Map<string, number>,
+): number {
+  const s = stages.get(n.material) ?? 0;
+  if (n.kind === 'site') return 3 * s + 2;
+  return n.country === focusCountry ? 3 * s + 1 : 3 * s;
 }
 
 export const BALANCE_RULE: Rule = { id: 'market-balance', version: 1, name: 'Market balance' };
@@ -73,9 +102,8 @@ export interface MarketBalance {
 }
 
 /**
- * Balance of one market for one month from the values on its edges. Missing values count
- * as absent (not zero) only when there are none at all: a market with no known inflow gets
- * no balance.
+ * Balance of one market for one month from the values on its edges; null without any
+ * known inflow.
  */
 export function marketBalance(
   market: string,
@@ -88,20 +116,15 @@ export function marketBalance(
   const unit = inflows[0]!.unit;
   const sum = (qs: readonly Quantity[], pick: (q: Quantity) => number) =>
     qs.reduce((a, q) => a + pick(q), 0);
-  const inflow = {
+  const total = (qs: readonly Quantity[]) => ({
     ...prov,
     unit,
-    p10: sum(inflows, (q) => q.p10),
-    p50: sum(inflows, (q) => q.p50),
-    p90: sum(inflows, (q) => q.p90),
-  };
-  const knownDraws = {
-    ...prov,
-    unit,
-    p10: sum(draws, (q) => q.p10),
-    p50: sum(draws, (q) => q.p50),
-    p90: sum(draws, (q) => q.p90),
-  };
+    p10: sum(qs, (q) => q.p10),
+    p50: sum(qs, (q) => q.p50),
+    p90: sum(qs, (q) => q.p90),
+  });
+  const inflow = total(inflows);
+  const knownDraws = total(draws);
   // Interval subtraction: lowest residual = lowest inflow - highest draws.
   const residual = {
     ...prov,

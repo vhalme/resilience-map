@@ -2,6 +2,11 @@ import {
   createDb,
   latestObservation,
   coveredMonths,
+  latestForMonth,
+  materialLinks,
+  neighbourhood,
+  observationsOf,
+  startNodes,
   latestTradeObservations,
   parseTradeEdge,
   requireEnv,
@@ -30,6 +35,11 @@ const app = buildApp({
   tradeFlows: (q) => latestTradeObservations(db, q),
   parseTradeEdge,
   coveredMonths: (q) => coveredMonths(db, q),
+  neighbourhood: (start, steps) => neighbourhood(db, start, steps),
+  latestForMonth: (q) => latestForMonth(db, q),
+  observationsOf: (q) => observationsOf(db, q),
+  startNodes: (country) => startNodes(db, country),
+  materialLinks: () => materialLinks(db),
 });
 
 app.addHook('onClose', () => db.destroy());

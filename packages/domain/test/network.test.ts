@@ -1,63 +1,63 @@
 import type { Quantity } from '@resmap/shared';
 import { describe, expect, it } from 'vitest';
-import { columns, marketBalance } from '../src/index.ts';
+import { marketBalance, materialStages, reachable, stageColumn } from '../src/index.ts';
 
-describe('columns', () => {
-  it('follows the material flow, whatever the start', () => {
-    const c = columns(
-      ['CN', 'JP', 'DE', 'plantA', 'wafers', 'radar'],
+describe('reachable', () => {
+  const links = [
+    { from: 'CN', to: 'DE' },
+    { from: 'DE', to: 'plantA' },
+    { from: 'plantA', to: 'wafers' },
+  ];
+  it('follows links both ways up to n steps', () => {
+    expect([...reachable('plantA', links, 1)].sort()).toEqual(['DE', 'plantA', 'wafers']);
+    expect([...reachable('plantA', links, 2)].sort()).toEqual(['CN', 'DE', 'plantA', 'wafers']);
+  });
+  it('terminates on a cycle', () => {
+    const cycle = [
+      { from: 'a', to: 'b' },
+      { from: 'b', to: 'c' },
+      { from: 'c', to: 'a' },
+    ];
+    expect(reachable('a', cycle, 3).size).toBe(3);
+  });
+});
+
+describe('materialStages', () => {
+  it('orders materials along input_to links', () => {
+    const s = materialStages(
+      ['gallium', 'gaas_wafer', 'rf_amplifier'],
       [
-        { from: 'CN', to: 'DE' },
-        { from: 'JP', to: 'DE' },
-        { from: 'DE', to: 'plantA' },
-        { from: 'plantA', to: 'wafers' },
-        { from: 'wafers', to: 'radar' },
+        { from: 'gallium', to: 'gaas_wafer' },
+        { from: 'gaas_wafer', to: 'rf_amplifier' },
       ],
     );
-    expect([
-      c.get('CN'),
-      c.get('JP'),
-      c.get('DE'),
-      c.get('plantA'),
-      c.get('wafers'),
-      c.get('radar'),
-    ]).toEqual([0, 0, 1, 2, 3, 4]);
+    expect([s.get('gallium'), s.get('gaas_wafer'), s.get('rf_amplifier')]).toEqual([0, 1, 2]);
   });
-
-  it('uses the longest path when paths differ in length', () => {
-    const c = columns(
-      ['a', 'b', 'c'],
-      [
-        { from: 'a', to: 'b' },
-        { from: 'b', to: 'c' },
-        { from: 'a', to: 'c' },
-      ],
-    );
-    expect(c.get('c')).toBe(2);
-  });
-
-  it('terminates on a cycle and places every node', () => {
-    const c = columns(
-      ['a', 'b', 'c'],
-      [
-        { from: 'a', to: 'b' },
-        { from: 'b', to: 'c' },
-        { from: 'c', to: 'a' },
-      ],
-    );
-    expect(c.size).toBe(3);
-    expect(new Set(c.values()).size).toBe(3);
-  });
-
-  it('ignores links to nodes outside the shown subgraph', () => {
-    const c = columns(
+  it('stays bounded on a cycle', () => {
+    const s = materialStages(
       ['a', 'b'],
       [
         { from: 'a', to: 'b' },
-        { from: 'b', to: 'hidden' },
+        { from: 'b', to: 'a' },
       ],
     );
-    expect([...c.keys()].sort()).toEqual(['a', 'b']);
+    expect(Math.max(...s.values())).toBeLessThan(2);
+  });
+});
+
+describe('stageColumn', () => {
+  const stages = new Map([
+    ['gallium', 0],
+    ['gaas_wafer', 1],
+  ]);
+  const col = (kind: 'market' | 'site', country: string, material: string) =>
+    stageColumn({ id: 'x', kind, country, material }, 'DE', stages);
+  it('puts origins, the focus market and its users in successive columns', () => {
+    expect([col('market', 'CN', 'gallium'), col('market', 'NL', 'gallium')]).toEqual([0, 0]);
+    expect(col('market', 'DE', 'gallium')).toBe(1);
+    expect(col('site', 'DE', 'gallium')).toBe(2);
+    expect(col('market', 'DE', 'gaas_wafer')).toBe(4);
+    expect(col('site', 'DE', 'gaas_wafer')).toBe(5);
   });
 });
 

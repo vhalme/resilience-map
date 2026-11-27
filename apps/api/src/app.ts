@@ -15,6 +15,7 @@ import {
 import { toQuantity } from './quantity.ts';
 import type { ObservationReader } from './reader.ts';
 import { registerMarketRoutes } from './routes/markets.ts';
+import { registerNetworkRoutes } from './routes/network.ts';
 
 export type { ObservationReader } from './reader.ts';
 
@@ -52,6 +53,7 @@ export function buildApp(reader: ObservationReader): FastifyInstance {
   );
 
   registerMarketRoutes(app, reader);
+  registerNetworkRoutes(app, reader);
 
   return app;
 }
