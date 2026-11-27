@@ -1,10 +1,12 @@
 import { sql, type Kysely } from 'kysely';
 import { Migrator, type Migration } from 'kysely/migration';
 import * as m0001 from './migrations/0001-evidence.ts';
+import * as m0002 from './migrations/0002-idempotent-append.ts';
 
 // Listed explicitly (not read from disk) so the set of migrations is reviewable and typed.
 const migrations: Record<string, Migration> = {
   '0001-evidence': m0001,
+  '0002-idempotent-append': m0002,
 };
 
 export async function migrateToLatest(db: Kysely<unknown>): Promise<string[]> {

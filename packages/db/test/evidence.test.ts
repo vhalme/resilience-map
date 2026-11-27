@@ -67,6 +67,26 @@ describe.skipIf(!enabled)('evidence layer (Postgres)', () => {
     expect(events).toHaveLength(0);
   });
 
+  it('stores the same evidence once, with one event', async () => {
+    const o = { ...FIXTURE_OBSERVATION, subjectId: subjectId() };
+    const first = await appendObservation(app, o);
+    const again = await appendObservation(app, o);
+    expect(again).toBe(first);
+    const events = await owner
+      .selectFrom('outbox')
+      .select('id')
+      .where('key', '=', `edge:${o.subjectId}`)
+      .execute();
+    expect(events).toHaveLength(1);
+  });
+
+  it('stores a revision with a later received date as a new vintage', async () => {
+    const o = { ...FIXTURE_OBSERVATION, subjectId: subjectId() };
+    const first = await appendObservation(app, o);
+    const revised = await appendObservation(app, { ...o, receivedAt: '2027-02-01T00:00:00Z' });
+    expect(revised).not.toBe(first);
+  });
+
   it('refuses direct inserts, updates and deletes by the application role', async () => {
     const denied = { code: '42501' }; // insufficient_privilege
     await expect(
