@@ -545,20 +545,25 @@ and material steps, not through space. Mockups: the "Resilience Map" design canv
 4. **Supply network** (drill-down from a market or site): a node-and-link graph.
    - **Selection:** a start node (market or site), a depth of 1-3 edges in both directions,
      and a month.
-   - **Layout by step, not by distance:** columns follow the material flow (origins ->
-     gallium market -> gallium users -> wafer market -> ...): a node's column is its longest
-     path from a source within the shown subgraph (cycle-safe).
+   - **Only what was active in the month:** edges with a known value that month, and the
+     nodes reachable from the start through them within the depth. (Edges are identity;
+     without this, a link seen once years ago pulls its countries in.)
+   - **Layout by material stage and role, not by distance:** per material in `input_to`
+     order, three columns: other countries' markets | the focus country's market | sites
+     using it. Revised 2026-11-27 from "longest path": on real data, trade among EU markets
+     of one material stretched longest-path layouts to 11 columns.
    - **Drawing:** markets and sites look different; synthetic nodes are hatched and
      labelled; edge width grows with volume (square root); edges without a value that
      month are dashed.
-   - **Market balance** for each market shown: inflow, known draws, and the residual,
-     labelled "unattributed" when positive and "drawn from stock or unknown supply" when
-     negative.
+   - **Market balance** for each market inside the depth limit (a market on the boundary
+     has flows cut off, which would show as false unattributed volume): inflow, known draws,
+     and the residual, labelled "unattributed" when positive and "drawn from stock or
+     unknown supply" when negative.
    - **Evidence panel** for the selected node or edge: value as a Quantity, the
      observations behind it (vintages, newest first), and for a node its flows in and out
      as buttons (the keyboard path through the graph).
-   - Acceptance: every node is a focusable button; axe clean; the layout function and the
-     balance are unit-tested; the neighbourhood query is tested on a fixture with a cycle.
+   - Acceptance: every node is a focusable button; axe clean; selection, layout and balance
+     are unit-tested; the neighbourhood query is tested on a fixture with a cycle.
 5. **Requests:** create an owner request (field, node group, legal basis, k), see the
    aggregate or the suppression. Owners answer in the Electron owner client (C8).
 6. **Ask:** the analyst agent chat (C7), answers with citations.
