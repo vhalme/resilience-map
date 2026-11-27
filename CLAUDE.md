@@ -99,10 +99,11 @@ libraries (libsodium / @noble/*); never hand-roll crypto primitives, only the pr
 
 ## Status
 
-Docs only, no code. 2026-11-27: SPEC §2-7 rewritten from the design dialog (market model,
+Phase 0 skeleton done (branch `phase-0-skeleton`): `pnpm check`, `pnpm e2e`, `docker compose
+up`; see README. 2026-11-27: SPEC §2-7 rewritten from the design dialog (market model,
 observations and rules, vintages, forecasting, substitution, three-view interface); ADRs
 0004, 0008, 0009 accepted; ADRs 0010-0014 still to write; 0005-0007 proposed, need Vova's
-accept or revision. Next step: Phase 0 in `docs/PLAN.md`.
+accept or revision. Next step: Phase 1 in `docs/PLAN.md`.
 
 <!-- context-loop:begin -->
 ## Context system — how knowledge reaches a session

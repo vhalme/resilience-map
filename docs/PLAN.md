@@ -7,14 +7,19 @@ protocol and test vectors are fixed.
 
 ## Phase 0 - Skeleton
 
-- [ ] pnpm workspace: apps/{web,api}, packages/{shared,domain,db,crypto}; TS strict,
-      ESLint, Prettier, vitest; `pnpm check`
-- [ ] Docker Compose: postgres, api, web; `pnpm seed`
-- [ ] `Quantity` with provenance in `shared`; architecture test: no bare numbers in API
-      schemas; dependency-cruiser boundaries
-- [ ] GitHub Actions running `pnpm check`
-- [ ] Web: one page, one fixture number with its provenance tooltip; base CSS (custom
-      properties, semantic layout), axe check in a Playwright smoke test
+- [x] pnpm workspace: apps/{web,api}, packages/{shared,db}; TS strict, ESLint, Prettier,
+      vitest; `pnpm check`. `domain` and `crypto` start with their first code (Phases 1
+      and 4); their dependency rules are already in place
+- [x] Docker Compose: postgres, migrate, api, web; `pnpm seed`
+- [x] `Quantity` with provenance in `shared`; architecture test: no bare numbers in API
+      schemas, every route has a contract; dependency-cruiser boundaries
+- [x] Evidence layer started early: append-only `observation`, `outbox`,
+      `append_observation()`, grants, as-of query; tested against Postgres
+- [x] GitHub Actions: `pnpm check` with Postgres, e2e, image builds (actionlint-clean; not
+      yet run on GitHub, no remote)
+- [x] Web: one page, one fixture number with range, confidence, synthetic label, tooltip
+      and evidence panel; base CSS (custom properties, semantic layout); Playwright smoke
+      test with axe
 - [x] Decide ADR 0004 (graph storage)
 - [ ] Accept ADRs 0005-0007 or revise; write ADRs 0010-0014 (time and forecasting, owner
       data per field, substitution, interface, supply network)
@@ -97,3 +102,5 @@ protocol and test vectors are fixed.
   forecasting with backtests, owner data per field, substitution with qualification,
   three-view interface). ADR 0004 decided; ADRs 0008 (outbox, Kafka later) and 0009 (values)
   added; ADR 0003 superseded in part. Interactive mockups on a design canvas.
+- 2026-11-27: Phase 0 skeleton on branch `phase-0-skeleton`. TypeScript pinned to 6.0
+  (typescript-eslint supports < 6.1). Open: ADRs 0005-0007 and 0010-0014.

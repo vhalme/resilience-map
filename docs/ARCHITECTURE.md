@@ -32,9 +32,11 @@ packages/
 ingest/           Python (uv, DuckDB, pandas, pytest): BACI, Eurostat, USGS loaders (ADR 0006)
 protocol/
   test-vectors/   JSON vectors shared by TS and Kotlin tests (the protocol contract)
+compose.yaml      local stack at the repo root (so `docker compose up` works from there):
+                  postgres, migrate, api, web now; keycloak, aggregators, worker, mcp,
+                  prometheus, grafana, loki, otel-collector as they land
+Dockerfile        one development-grade image build, a target per service
 infra/
-  compose/        postgres, keycloak, api, web, aggregators, mcp, prometheus, grafana, loki,
-                  otel-collector
   helm/           one chart (or umbrella chart) for the cluster deployment
   terraform/      envs/kind (local) and envs/exoscale (optional, at-vie-1): cluster,
                   namespaces, secrets, DB, DNS
