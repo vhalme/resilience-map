@@ -26,10 +26,15 @@ protocol and test vectors are fixed.
 
 ## Phase 1 - Real data, C1 exposure
 
-- [ ] Verify HS/CN codes and licences; update DATA-SOURCES.md
-- [ ] `ingest/` in Python (uv, DuckDB, pytest): BACI gallium + downstream codes, USGS
-      production; writes to Postgres with provenance
-- [ ] Domain: import dependency by origin, concentration (top share, HHI); tests
+- [x] Verify HS/CN codes and licences; update DATA-SOURCES.md. Result: only EU CN
+      8112 92 89 isolates gallium; BACI out of Phase 1 (ADR 0015)
+- [x] `ingest/` in Python (uv, DuckDB, py7zr, psycopg, pytest, ruff): Comext loader,
+      monthly, received date = Eurostat publication date; writes only through
+      `append_observation()`; in `pnpm check` and CI
+- [x] Idempotent appends (migration 0002), so loaders can re-run
+- [ ] USGS production per origin market
+- [x] Domain: concentration (top share, HHI) with provenance; tests
+- [ ] Domain: import dependency by origin per market and month; API endpoints
 - [ ] Overview and Graph screens with evidence panel
 
 ## Phase 2 - C2 shock, C3 substitution

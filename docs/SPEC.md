@@ -53,8 +53,10 @@ Input: a material (start: gallium). Output: the supply network for gallium and i
 downstream steps (GaAs wafers, RF amplifiers), per §4.3.
 
 - **Country level, real data:** one market per material and country, origin countries
-  included. Trade edges between markets from trade statistics; production per origin
-  market from USGS.
+  included. For gallium: EU imports by member state and origin, monthly, from Eurostat
+  Comext CN 8112 92 89 (the only code that isolates gallium; ADR 0015); production per
+  origin market from USGS. Flows between non-EU countries, gallium scrap and the downstream
+  steps have no gallium-specific trade code and are not taken from trade data.
 - **Site level, synthetic in the PoC:** fictional sites and companies drawing from and
   supplying national markets, flagged synthetic. In the product, these come from owners.
 - **Steps** are joined by the material graph (`input_to`, with coefficients).
@@ -65,8 +67,8 @@ downstream steps (GaAs wafers, RF amplifiers), per §4.3.
   - the step count from the shocked material to each site.
 
 Acceptance:
-- [ ] For a chosen year, EU imports of gallium by origin sum to the source total (test
-      against the raw file).
+- [ ] For a chosen month, EU imports of gallium (CN 8112 92 89) by origin sum to the
+      total in the raw Comext file (test against the file).
 - [ ] Concentration metrics computed and unit-tested on a fixture.
 - [ ] Market balance holds for every market and month (imports + output = draws by known
       sites + unattributed + change in stock); a market where known draws exceed supply is
@@ -280,6 +282,10 @@ The no-shock baseline that C2 runs against, and the source of the widening band.
   and the benchmark in the backtest.
 - **Backtest:** rolling origin over the history, each forecast made only from the vintages
   known at its origin. Scores: MASE, pinball loss, coverage of P10-P90.
+- **Vintage availability:** Eurostat's bulk files hold only the latest vintage (the whole
+  archive is regenerated monthly), so past revisions can't be recovered from them. History
+  loaded once is a single vintage; true vintages accumulate from the first monthly run.
+  Until then, backtests use the single vintage and say so (no revision effects measured).
 - **Known data issues, handled explicitly:** short and lumpy series (intermittent demand);
   a structural break when China introduced export licensing for gallium (August 2023), set
   as a model parameter, not left to the window.
@@ -303,8 +309,8 @@ split screen. Public-sector software falls under the EU Web Accessibility Direct
 
 Draft 2026-11-27, from the design dialog (study notes in
 `docs/notes/2026-11-26-values-rules-time.md`). Decisions behind it: ADR 0004 (storage),
-ADR 0008 (events), ADR 0009 (values, confidence, ranges) and ADRs 0010-0014 (to be
-written). Everything is in PostgreSQL.
+ADR 0008 (events), ADR 0009 (values, confidence, ranges), ADR 0015 (gallium trade data) and ADRs
+0010-0014 (to be written). Everything is in PostgreSQL.
 
 ### 4.1 Principles
 
@@ -545,6 +551,12 @@ timing, substitutes, with the range and source of every number, and the run's sn
 
 **Data and hosting**
 - Real company data; classified hosting.
+- **Licence clearance for a product:** Eurostat excludes commercial reuse of some non-EU
+  country data (it names China) and of Austrian-declared trade at CN8. Fine for this
+  non-commercial work sample; a product would need it cleared.
+- **Past vintages of Comext:** not available from the bulk files (ADR 0015).
+- **Trade data for gallium scrap, non-EU flows and downstream steps:** no
+  gallium-specific codes exist.
 - Entity resolution against real registers (VAT, LEI); onboarding and data agreements
   with real owners.
 
