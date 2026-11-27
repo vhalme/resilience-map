@@ -43,8 +43,70 @@ export interface OutboxTable {
   processed_at: Date | null;
 }
 
+export interface MaterialTable {
+  id: string;
+  name: string;
+  kind: 'commodity' | 'engineered';
+  unit: string;
+}
+
+export interface MaterialLinkTable {
+  from_material: string;
+  to_material: string;
+  kind: 'input_to' | 'substitute_for';
+  coefficient: number | null;
+  source_id: string;
+}
+
+export interface SectorTable {
+  id: string;
+  name: string;
+  priority: boolean;
+}
+
+export interface CompanyTable {
+  id: string;
+  name: string;
+  country: string;
+  identifiers: unknown;
+  synthetic: boolean;
+}
+
+export interface NodeTable {
+  id: string;
+  kind: 'market' | 'site';
+  country: string;
+  material_id: string | null;
+  company_id: string | null;
+  sector_id: string | null;
+  name: string;
+  synthetic: boolean;
+}
+
+export interface SiteMaterialTable {
+  site_id: string;
+  material_id: string;
+  role: 'consumes' | 'produces';
+}
+
+export interface EdgeTable {
+  id: string;
+  from_node: string;
+  to_node: string;
+  material_id: string;
+  kind: 'trade' | 'draw' | 'output' | 'direct';
+  synthetic: boolean;
+}
+
 export interface Database {
   source: SourceTable;
   observation: ObservationTable;
   outbox: OutboxTable;
+  material: MaterialTable;
+  material_link: MaterialLinkTable;
+  sector: SectorTable;
+  company: CompanyTable;
+  node: NodeTable;
+  site_material: SiteMaterialTable;
+  edge: EdgeTable;
 }

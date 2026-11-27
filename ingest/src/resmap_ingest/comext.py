@@ -27,10 +27,12 @@ from zoneinfo import ZoneInfo
 import duckdb
 import py7zr
 
+from .graph import Material
 from .model import NewObservation, Source, trade_edge_id
 
 GALLIUM_CN8 = "81129289"
 MATERIAL = "gallium"
+GALLIUM = Material(MATERIAL, "Gallium", "commodity", "kg")
 BULK_URL = (
     "https://ec.europa.eu/eurostat/api/dissemination/files/"
     "?file=comext/COMEXT_DATA/PRODUCTS/full_v2_{month}.7z"
