@@ -78,6 +78,33 @@ Acceptance:
 - [ ] Every value on screen opens an evidence panel: its observations, rule version,
       range, confidence, basis.
 
+#### C1a. Synthetic site layer (PoC)
+
+Stands in for the site detail owners would provide (§1 of the design notes; real in the
+product). Generated deterministically by `resmap-ingest synthetic`, flagged `synthetic`
+everywhere, and **reconciled with real data**:
+
+- **Germany only**, three material steps: gallium -> GaAs wafers -> RF amplifiers.
+- **Companies and sites:** "Demo Wafer Works" with two plants (A, B; semiconductors), "Demo
+  Radar Systems" (defence), "Demo Telecom Devices" (telecom equipment; makes amplifiers),
+  "Demo Base Station Integrator" (telecom networks). Names start with "Demo"; no real
+  places or companies.
+- **Markets:** Germany's gallium market is real (Comext). Germany's wafer and amplifier
+  markets exist as nodes, but their flows are synthetic (no gallium-specific trade code).
+- **Volumes** are gallium content, kg/month, for the last 12 loaded months. Sites draw a
+  fixed share of the **12-month average** of Germany's real gallium imports (plant A 35%,
+  plant B 25%), so known draws place 60% and the rest stays unattributed. Monthly imports
+  are lumpy, so in a given month draws can exceed imports: the difference is stock, shown
+  as such, never hidden.
+- Downstream: plants' wafer output = their gallium draws (content basis, no yield loss);
+  wafer market draws: radar 40%, telecom 35%; amplifier market draws: integrator 60%.
+
+Acceptance:
+- [ ] Re-running the generator changes nothing (idempotent).
+- [ ] Known draws on Germany's gallium market over the 12 months sum to 60% of its real
+      imports over the same months (test against the database).
+- [ ] Every generated row and observation is `synthetic`; no generated name lacks "Demo".
+
 ### C2. Shock simulator: "if it fails tomorrow, when does it hit and how hard?"
 
 Input: a shock (trade edges from an origin market set to zero, or reduced by x%, from week
@@ -515,8 +542,23 @@ and material steps, not through space. Mockups: the "Resilience Map" design canv
      a past vintage.
 3. **Market panel** (drill-down from a market): inflows by origin and site, draws by site,
    unattributed, stock, the market balance, the sharing rule, and "ask the owners" (C4).
-4. **Site neighbourhood** (drill-down from a site): a node-and-link graph one to three steps
-   out, laid out by step; evidence panel on any node or edge.
+4. **Supply network** (drill-down from a market or site): a node-and-link graph.
+   - **Selection:** a start node (market or site), a depth of 1-3 edges in both directions,
+     and a month.
+   - **Layout by step, not by distance:** columns follow the material flow (origins ->
+     gallium market -> gallium users -> wafer market -> ...): a node's column is its longest
+     path from a source within the shown subgraph (cycle-safe).
+   - **Drawing:** markets and sites look different; synthetic nodes are hatched and
+     labelled; edge width grows with volume (square root); edges without a value that
+     month are dashed.
+   - **Market balance** for each market shown: inflow, known draws, and the residual,
+     labelled "unattributed" when positive and "drawn from stock or unknown supply" when
+     negative.
+   - **Evidence panel** for the selected node or edge: value as a Quantity, the
+     observations behind it (vintages, newest first), and for a node its flows in and out
+     as buttons (the keyboard path through the graph).
+   - Acceptance: every node is a focusable button; axe clean; the layout function and the
+     balance are unit-tested; the neighbourhood query is tested on a fixture with a cycle.
 5. **Requests:** create an owner request (field, node group, legal basis, k), see the
    aggregate or the suppression. Owners answer in the Electron owner client (C8).
 6. **Ask:** the analyst agent chat (C7), answers with citations.
