@@ -1,0 +1,99 @@
+# Plan
+
+Each phase: propose, Vova approves, implement in small commits, check, update this file.
+Ordered so the gallium scenario works end to end early; every ad technology lands by
+Phase 7 (see `TECH-COVERAGE.md`). Phases 4-6 can run as parallel agent sessions once the
+protocol and test vectors are fixed.
+
+## Phase 0 - Skeleton
+
+- [ ] pnpm workspace: apps/{web,api}, packages/{shared,domain,db,crypto}; TS strict,
+      ESLint, Prettier, vitest; `pnpm check`
+- [ ] Docker Compose: postgres, api, web; `pnpm seed`
+- [ ] `Quantity` with provenance in `shared`; architecture test: no bare numbers in API
+      schemas; dependency-cruiser boundaries
+- [ ] GitHub Actions running `pnpm check`
+- [ ] Web: one page, one fixture number with its provenance tooltip; base CSS (custom
+      properties, semantic layout), axe check in a Playwright smoke test
+- [x] Decide ADR 0004 (graph storage)
+- [ ] Accept ADRs 0005-0007 or revise; write ADRs 0010-0014 (time and forecasting, owner
+      data per field, substitution, interface, supply network)
+
+## Phase 1 - Real data, C1 exposure
+
+- [ ] Verify HS/CN codes and licences; update DATA-SOURCES.md
+- [ ] `ingest/` in Python (uv, DuckDB, pytest): BACI gallium + downstream codes, USGS
+      production; writes to Postgres with provenance
+- [ ] Domain: import dependency by origin, concentration (top share, HHI); tests
+- [ ] Overview and Graph screens with evidence panel
+
+## Phase 2 - C2 shock, C3 substitution
+
+- [ ] Pure shock propagation with stock cover; tests per SPEC
+- [ ] Substitution ranking and coverage over time; tests
+- [ ] Scenario runs stored (inputs, data version, outputs); Scenario and Substitutes screens
+
+## Phase 3 - C5 identity, audit, monitoring
+
+- [ ] Keycloak in compose; realm export in git; web login (PKCE); roles, tenant
+- [ ] Hash-chained audit log + verifier command; tests
+- [ ] OpenTelemetry in api; collector, Prometheus, Grafana, Loki in compose; first
+      dashboard and alert rules in git
+
+## Phase 4 - Protocol and crypto core
+
+- [ ] `packages/crypto`: secret sharing, Ed25519, X25519 + XChaCha20-Poly1305, hash chain
+- [ ] PROTOCOL.md finalised; test vectors generated and committed
+- [ ] Request signing in the API; owner key registration endpoint
+
+## Phase 5 - Aggregators (parallel sessions possible)
+
+- [ ] aggregator-a (Node) passes test vectors; signature checks, latest-per-owner, sum
+- [ ] aggregator-b (Kotlin, Spring Boot, Gradle) passes the same vectors; CI job
+- [ ] API combination with count / owners_hash checks and k suppression; tests: no route
+      returns individual answers
+
+## Phase 6 - Owner client (Electron)
+
+- [ ] Electron + React app: OIDC login via system browser (PKCE), keychain-stored keys,
+      inbox of requests, signature + legal-basis display, answer form, local split +
+      encrypt + sign, receipts
+- [ ] Security settings (contextIsolation, CSP, preload API); packaged build in CI
+- [ ] Playwright e2e: analyst request -> owner client answers -> aggregate or suppressed
+- [ ] Synthetic owner generator for bulk demo answers (flagged synthetic)
+
+## Phase 7 - Deployment (Kubernetes, Terraform, CD)
+
+- [ ] Helm chart for all services incl. Keycloak and observability
+- [ ] Terraform `envs/kind`: local cluster + Helm releases; step-by-step README (first
+      Terraform)
+- [ ] Optional Terraform `envs/exoscale` (SKS, at-vie-1): cluster, managed Postgres,
+      secrets; costs noted
+- [ ] CI: images to GHCR, helm lint, terraform fmt/validate/plan; CD on tag
+
+## Phase 8 - LLM: analyst agent and alerts
+
+- [ ] `apps/mcp`: MCP server with read-only, audited tools carrying provenance
+- [ ] Analyst agent answering scenario questions with citations; eval set in CI
+- [ ] C6 alerts: news extraction (event type, country, product) marked inferred; eval set
+
+## Phase 9 - Polish
+
+- [ ] docs/DEMO.md: 5-minute demo script
+- [ ] ADR (next free number): production options for confidential aggregation (this protocol vs TEE vs
+      data-space federation), and the dominance-rule limitation
+- [ ] Optional: differential privacy on aggregates
+
+## Log
+
+- 2026-11-08: repository initialised with docs (context, domain, spec, architecture, data
+  sources, plan, ADRs 0001-0003).
+- 2026-11-08: design extended to use every technology in the ad (TECH-COVERAGE.md):
+  Electron owner client with two-server secret sharing (ADR 0005), Python ingest (0006),
+  Kotlin aggregator B (0007), Keycloak, OpenTelemetry/Prometheus/Grafana, Helm, Terraform
+  (kind + optional Exoscale Vienna), MCP analyst agent. PROTOCOL.md drafted.
+- 2026-11-27: design dialog on the study notes; SPEC §2-7 rewritten (markets and sites,
+  observations and versioned rules, 0-1 confidence and P10/P50/P90 ranges, vintages,
+  forecasting with backtests, owner data per field, substitution with qualification,
+  three-view interface). ADR 0004 decided; ADRs 0008 (outbox, Kafka later) and 0009 (values)
+  added; ADR 0003 superseded in part. Interactive mockups on a design canvas.

@@ -1,0 +1,26 @@
+# Tech coverage: every technology in the ad, and its job here
+
+Goal (Vova, 2026-11-08): use all of the technology the ad names, each for a reason the
+product would really have. No token usage: if a technology is here, it carries a real part
+of the design, and an ADR or spec section says why.
+
+| Ad says | Where it is used | Why it belongs |
+|---|---|---|
+| **TypeScript** | Everything except ingest and the second aggregator | One language end to end, shared types from DB to UI (ADR 0002) |
+| **React** | `apps/web` (analyst UI) and the renderer of `apps/owner-client` | Both user-facing apps share components |
+| **Node.js** | `apps/api`, `services/aggregator-a`, `apps/mcp`, Electron main process | API, protocol server, agent tools |
+| **Browsers, HTML, CSS** | Hand-written semantic HTML and CSS (CSS modules, custom properties), keyboard navigation, WCAG 2.1 AA checks, responsive | Public-sector software must meet accessibility rules (EU Web Accessibility Directive); the ad lists HTML/CSS explicitly, so no utility-CSS framework hiding it |
+| **APIs and backend services** | REST API with OpenAPI from zod schemas; the aggregation protocol between owner client and aggregators | Contract-first, versioned |
+| **Kubernetes** | `infra/helm` chart for api, web, aggregators, mcp, Keycloak, observability; deployed to kind locally and optionally to an EU cloud | The real product must deploy to several places (EU cloud, sovereign, on-premise) |
+| **Terraform** | `infra/terraform`: environment-level infrastructure (cluster, DNS, DB, secrets) for (a) a local kind cluster and (b) optionally Exoscale SKS in Vienna (`at-vie-1`) | IaC so the same platform lands anywhere; an EU/Austrian provider makes the sovereignty point. Vova's first Terraform: keep it small and documented |
+| **CI/CD** | GitHub Actions: `pnpm check`, Python tests, Electron build, container images to GHCR, Helm lint, `terraform fmt/validate/plan`; CD to the cluster on tag | "Deploy and run what you build" |
+| **PostgreSQL** | System of record; graph via recursive CTEs; audit log | Named in the ad's platform list |
+| **Identity** | Keycloak (OIDC): analysts log in to the web app (auth code + PKCE); owner organisations log in from the Electron client (OIDC with PKCE via system browser); roles and tenant claims; per-request authorisation | The ad's platform list names identity; governments federate their own IdPs in the real product |
+| **Infrastructure as code** | Terraform plus Helm values in git | As above |
+| **Monitoring** | OpenTelemetry in every Node service, Prometheus metrics, Grafana dashboards, Loki logs; alert rules (e.g. aggregation failures, ingest staleness) | "Fix things when they break"; also the "monitoring that tells you when agent code is wrong" |
+| **Electron** | `apps/owner-client`: the desktop app a company installs to answer government requests. Holds the organisation's keys; verifies the request's signature and legal basis; **splits the answer into secret shares locally**; raw figures never leave the machine | The concrete reason a web app isn't enough: the secret has to be split before it leaves the company, under the company's control, possibly on restricted networks (ADR 0005) |
+| **Cryptography** | `packages/crypto`: additive secret sharing over a prime field to two non-colluding aggregators; Ed25519 signatures on requests (government) and submissions (owner); X25519 + XChaCha20-Poly1305 for transport of shares to each aggregator; hash-chained, tamper-evident audit log | Answers "data its owners guard closely" with a real (if simple) MPC protocol instead of trust (ADR 0005) |
+| **LLM-based agents and products** | (1) `apps/mcp`: an MCP server exposing the API as tools, and an **analyst agent** that answers questions ("which EU sectors are exposed if China stops gallium exports?") by calling them, citing provenance; (2) LLM extraction of events from news for alerts (C6), with an evaluation set in CI | The product is AI-native; an agent that can only use audited, provenance-carrying tools is the safe pattern for government users |
+| **Further languages, "and the judgement to know when a different language is the right call"** | **Python** for ingest (`ingest/`, DuckDB + pandas over large BACI CSVs); **Kotlin** (Spring Boot) for `services/aggregator-b` | Python: the data tooling is better for bulk statistics files (ADR 0006). Kotlin: aggregator B stands for a *different operator* (e.g. a statistical office) running its own stack; an independent implementation of the protocol shows it is specified, not tied to one codebase, and Kotlin is Prewave's core platform language (ADR 0007) |
+| **Agent-first workflow, several agents in parallel** | Specs before code; phases approved by Vova; parallel agent sessions per package (e.g. web and aggregator-b) with the spec as the contract; reviewer pass before merge | How the ad says the team works; the repo history shows it |
+| **Specs, tests, architecture checks, monitoring that catch agent errors** | vitest, pytest, JUnit; protocol test vectors shared between TypeScript and Kotlin aggregators; dependency-cruiser boundaries; "no individual answer" API tests; Playwright end-to-end; LLM eval set; Grafana alerts | The ad's exact list |
