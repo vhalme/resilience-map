@@ -1,6 +1,7 @@
 import {
   createDb,
   latestObservation,
+  coveredMonths,
   latestTradeObservations,
   parseTradeEdge,
   requireEnv,
@@ -28,6 +29,7 @@ const app = buildApp({
   sourceName: (id) => sourceNames(id),
   tradeFlows: (q) => latestTradeObservations(db, q),
   parseTradeEdge,
+  coveredMonths: (q) => coveredMonths(db, q),
 });
 
 app.addHook('onClose', () => db.destroy());

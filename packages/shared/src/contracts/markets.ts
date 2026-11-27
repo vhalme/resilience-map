@@ -52,7 +52,9 @@ export const ImportsSeriesResponse = z.object({
   months: z.array(
     z.object({
       month: Month,
-      /** null when nothing was imported that month */
+      /** false when the month hasn't been loaded: no data, which is not the same as zero */
+      covered: z.boolean(),
+      /** null when nothing was imported that month, or when it isn't covered */
       total: QuantitySchema.nullable(),
       byOrigin: z.array(OriginImport),
     }),

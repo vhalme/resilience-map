@@ -56,7 +56,13 @@ def main(argv: list[str] | None = None) -> int:
             with tempfile.TemporaryDirectory() as tmp:
                 dat = comext.extract(archive, Path(tmp))
                 flows = comext.read_imports(dat)
-            n = append_all(conn, comext.to_observations(flows, published))
+            n = append_all(
+                conn,
+                [
+                    *comext.to_observations(flows, published),
+                    comext.coverage_observation(month, len(flows), published),
+                ],
+            )
             if not args.keep_archives:
                 archive.unlink()
             print(f"{month}: {len(flows)} flows, {n} observations (published {published:%Y-%m-%d})")

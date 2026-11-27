@@ -214,6 +214,36 @@ def month_bounds(period: str) -> tuple[date, date]:
     return date(y, m, 1), date(y, m, calendar.monthrange(y, m)[1])
 
 
+COVERAGE_SUBJECT = f"coverage:{SOURCE.id}:{MATERIAL}"
+
+
+def coverage_observation(period: str, flow_count: int, published: datetime) -> NewObservation:
+    """Records that a month was loaded, so "no imports" can be told apart from "no data".
+
+    Comext lists only non-zero flows: a loaded month without gallium rows means nothing was
+    imported; a month without this record means we haven't loaded it.
+    """
+    start, end = month_bounds(period)
+    return NewObservation(
+        subject_kind="node",
+        subject_id=COVERAGE_SUBJECT,
+        field="flows_loaded",
+        material_id=MATERIAL,
+        p10=flow_count,
+        p50=flow_count,
+        p90=flow_count,
+        unit="flows",
+        period_start=start,
+        period_end=end,
+        period_from_source=True,
+        received_at=published,
+        source_id=SOURCE.id,
+        trust=1.0,
+        basis="reported",
+        synthetic=False,
+    )
+
+
 def to_observations(flows: Iterable[MonthlyFlow], published: datetime) -> list[NewObservation]:
     """Two observations per trade edge and month: quantity and value, both reported."""
     out: list[NewObservation] = []

@@ -12,6 +12,7 @@ const noData: ObservationReader = {
   sourceName: () => Promise.resolve(undefined),
   tradeFlows: () => Promise.resolve([]),
   parseTradeEdge,
+  coveredMonths: () => Promise.resolve(new Set<string>()),
 };
 
 const responses = routes.flatMap((r) =>

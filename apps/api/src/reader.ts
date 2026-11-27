@@ -12,4 +12,12 @@ export interface ObservationReader {
   /** Latest vintage per trade edge and month, as of a date */
   tradeFlows(q: TradeQuery): Promise<Observation[]>;
   parseTradeEdge(subjectId: string): { origin: string; destination: string };
+  /** Months (YYYY-MM) the trade source has loaded, as of a date */
+  coveredMonths(q: {
+    sourceId: string;
+    material: string;
+    fromMonth: string;
+    toMonth: string;
+    asOf?: Date;
+  }): Promise<Set<string>>;
 }

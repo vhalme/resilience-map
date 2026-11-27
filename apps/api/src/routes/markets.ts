@@ -13,6 +13,8 @@ import {
 } from '../contracts.ts';
 
 const FIELD = { volume: 'volume', value: 'trade_value' } as const;
+/** The source whose loaded months define coverage for trade between markets */
+const TRADE_SOURCE = 'eurostat-comext';
 
 /** 'YYYY-MM' -> 'YYYY-MM-01' */
 const firstDay = (month: string) => `${month}-01`;
@@ -81,11 +83,20 @@ export function registerMarketRoutes(app: FastifyInstance, reader: ObservationRe
       const { market, material } = req.params;
       const { from, to, measure, asOf } = req.query;
       const byMonth = await flows(material, measure, from, to, asOf);
+      const covered = await reader.coveredMonths({
+        sourceId: TRADE_SOURCE,
+        material,
+        fromMonth: firstDay(from),
+        toMonth: firstDay(to),
+        asOf: asOf ? new Date(asOf) : new Date(),
+      });
       const months = monthRange(from, to).map((month) => {
         const result = importsInto(market, byMonth.get(month) ?? []);
+        // Trade rows prove a month is loaded even where no coverage record exists yet.
+        const isCovered = covered.has(month) || byMonth.has(month);
         return result
-          ? { month, total: result.total, byOrigin: present(result).byOrigin }
-          : { month, total: null, byOrigin: [] };
+          ? { month, covered: true, total: result.total, byOrigin: present(result).byOrigin }
+          : { month, covered: isCovered, total: null, byOrigin: [] };
       });
       return { market, material, measure, months };
     },

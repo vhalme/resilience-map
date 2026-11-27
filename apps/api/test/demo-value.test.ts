@@ -33,6 +33,7 @@ const reader: ObservationReader = {
   sourceName: () => Promise.resolve('Fixture generator (synthetic)'),
   tradeFlows: () => Promise.resolve([]),
   parseTradeEdge,
+  coveredMonths: () => Promise.resolve(new Set<string>()),
 };
 
 describe('GET /api/demo/value', () => {

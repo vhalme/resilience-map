@@ -51,6 +51,7 @@ const reader: ObservationReader = {
     );
   },
   parseTradeEdge,
+  coveredMonths: () => Promise.resolve(new Set<string>()),
 };
 
 describe('GET /api/markets/:market/:material/imports', () => {
@@ -89,9 +90,11 @@ describe('GET /api/markets/:market/:material/imports/series', () => {
     const res = await buildApp(reader).inject(
       '/api/markets/DE/gallium/imports/series?from=2026-07&to=2026-09',
     );
-    const body = res.json<{ months: { month: string; total: unknown }[] }>();
+    const body = res.json<{ months: { month: string; total: unknown; covered: boolean }[] }>();
     expect(body.months.map((m) => m.month)).toEqual(['2026-07', '2026-08', '2026-09']);
     expect(body.months[0]!.total).toBeNull();
+    expect(body.months[0]!).toMatchObject({ covered: false }); // no data, not zero
+    expect(body.months[1]!).toMatchObject({ covered: true });
     expect(QuantitySchema.parse(body.months[1]!.total).p50).toBe(400);
   });
 });

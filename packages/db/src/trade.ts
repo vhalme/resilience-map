@@ -42,3 +42,25 @@ export function parseTradeEdge(subjectId: string): { origin: string; destination
   if (!m) throw new Error(`not a trade edge id: ${subjectId}`);
   return { origin: m[1]!, destination: m[3]! };
 }
+
+/**
+ * Months a source has loaded for a material, as known at `asOf`: written by loaders as
+ * `coverage:<source>:<material>` observations. A covered month without trade rows means
+ * nothing was traded; an uncovered month means we have no data for it.
+ */
+export async function coveredMonths(
+  db: Kysely<Database>,
+  q: { sourceId: string; material: string; fromMonth: string; toMonth: string; asOf?: Date },
+): Promise<Set<string>> {
+  const rows = await db
+    .selectFrom('observation')
+    .select('period_start')
+    .distinct()
+    .where('subject_kind', '=', 'node')
+    .where('subject_id', '=', `coverage:${q.sourceId}:${q.material}`)
+    .where('period_start', '>=', q.fromMonth)
+    .where('period_start', '<=', q.toMonth)
+    .where('received_at', '<=', q.asOf ?? new Date())
+    .execute();
+  return new Set(rows.map((r) => r.period_start.slice(0, 7)));
+}

@@ -162,3 +162,10 @@ def test_a_listing_recovers_after_an_error_page():
     pages = iter([ERROR_PAGE.decode(), LISTING_SNIPPET])
     dates = comext.published_dates(waits=(1,), sleep=lambda _: None, get=lambda: next(pages))
     assert "202601" in dates
+
+
+def test_coverage_records_a_loaded_month_even_without_flows():
+    o = comext.coverage_observation("202602", 0, PUBLISHED)
+    assert o.subject_id == "coverage:eurostat-comext:gallium"
+    assert (o.p50, o.unit) == (0, "flows")
+    assert (o.period_start, o.period_end) == (date(2026, 2, 1), date(2026, 2, 28))
