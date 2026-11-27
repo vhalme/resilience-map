@@ -172,6 +172,20 @@ Input: the scenario from C2.
   the C2 sharing rule and the qualification check decide which sites get it.
 - Allocation sits behind one interface, so an optimising strategy (linear programme) can be
   added later as a second strategy (§7).
+- **PoC implementation (2026-11-27):**
+  - Sources: spare capacity = capacity - production per producing country (USGS 2026; Japan,
+    Russia), and pooled idle capacity (production 0) restarting. The shocked origin is never
+    a substitute. Domestic spare capacity from confidential totals is not wired yet.
+  - The focus country's share: producing sources by its past purchases from them
+    (existing customers first); idle capacity by its share of EU imports from outside the EU
+    (it has no customers yet, and trade "from" those countries is re-export).
+  - Ramp-up defaults: producing sources from week 4, full by week 12; idle capacity from
+    week 26, full by week 52. Qualification defaults: semiconductors 8 weeks, defence 16,
+    others 4. All stored with the run and overridable.
+  - Results: Time to Recover per site (equal to the horizon = not recovered within it) and
+    the gap curve with and without substitutes.
+  - Not modelled: competition with other EU countries beyond the share rule, and trade
+    restrictions on particular sources (e.g. sanctions).
 
 Acceptance:
 - [ ] Allocation is deterministic and tested on a fixture.

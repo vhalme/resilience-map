@@ -6,3 +6,4 @@ export * from './network.ts';
 export * from './simulate.ts';
 export * from './scenario.ts';
 export * from './reexport.ts';
+export * from './substitution.ts';

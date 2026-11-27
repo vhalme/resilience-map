@@ -1,7 +1,9 @@
 import type { CountryNode, GraphEdge, GraphNode, Observation } from '@resmap/db';
 import {
+  customerShare,
   materialStages,
   originShares,
+  rampSchedule,
   type TracedShare,
   simulateWithBounds,
   spread,
@@ -24,6 +26,11 @@ const TRADE_SOURCE = 'eurostat-comext';
 const BASELINE_MONTHS = 12;
 const DEFAULT_STOCK_WEEKS = 4;
 const DEFAULT_UNATTRIBUTED_WEEKS = 3;
+/** weeks before a buyer may use gallium from a new source, by sector (SPEC C3, minimal) */
+const DEFAULT_QUALIFICATION_WEEKS: Record<string, number> = { semiconductors: 8, defence: 16 };
+const FALLBACK_QUALIFICATION_WEEKS = 4;
+/** ramp-up defaults: a producing source ships sooner than idle capacity restarting */
+const RAMP = { producing: { start: 4, weeks: 8 }, idle: { start: 26, weeks: 26 } };
 
 export interface ScenarioData {
   graph: { nodes: CountryNode[]; edges: GraphEdge[]; foreign: GraphNode[] };
@@ -34,9 +41,12 @@ export interface ScenarioData {
   volumes: Observation[];
   /** all trade between markets in those months, for tracing re-exports */
   trade: Observation[];
+  /** newest production and capacity per producing node (USGS), for substitution */
+  capacity: Observation[];
 }
 
 export interface ScenarioSource {
+  latestNodeValues(q: { material: string; fields: string[]; asOf?: Date }): Promise<Observation[]>;
   tradeFlows(q: {
     material: string;
     field: 'volume' | 'trade_value';
@@ -90,7 +100,24 @@ export async function loadScenarioData(
     toMonth: months.at(-1)!,
     asOf,
   });
-  return { graph, links, months, volumes, trade };
+  const capacity = await src.latestNodeValues({
+    material: req.material,
+    fields: ['capacity', 'production'],
+    asOf,
+  });
+  return { graph, links, months, volumes, trade, capacity };
+}
+
+interface SubstituteSource {
+  id: string;
+  countries: string[];
+  spareYearly: number;
+  share: number;
+  shareMethod: 'existing_customers' | 'demand_share';
+  idle: boolean;
+  startWeek: number;
+  rampWeeks: number;
+  confidence: number;
 }
 
 interface Built {
@@ -102,6 +129,7 @@ interface Built {
   marketMaterial: Map<string, string>;
   inflowOrigin: Map<string, string>;
   originShare: Map<string, TracedShare>;
+  substitutes: SubstituteSource[];
   /** weekly baseline per edge, kg */
   weekly: Map<string, number>;
   syntheticEdges: Set<string>;
@@ -216,10 +244,72 @@ export function buildInput(data: ScenarioData, req: ScenarioRequestBody): Built 
   const exposed = inflows
     .map((f) => ({ id: f.id, share: originShare.get(f.id)!.share }))
     .filter((f) => f.share > 0);
+
+  // Substitute supply (C3): spare (capacity - production) or idle capacity elsewhere, the
+  // focus country's share of it, arriving along a ramp; usable after qualification.
+  const baseMarket = `market:${req.country}:${req.material}`;
+  const substitutes: SubstituteSource[] = [];
+  if (req.substitutes) {
+    const bySubject = new Map<string, { capacity?: Observation; production?: Observation }>();
+    for (const o of data.capacity) {
+      const entry = bySubject.get(o.subject_id) ?? {};
+      entry[o.field as 'capacity' | 'production'] = o;
+      bySubject.set(o.subject_id, entry);
+    }
+    for (const [subject, v] of bySubject) {
+      if (!v.capacity) continue;
+      // "market:JP:gallium" -> [JP]; "countries:DE+HU+KZ+KR+UA:gallium" -> five countries
+      const countries = subject.split(':')[1]!.split('+');
+      if (countries.includes(req.shock.origin)) continue;
+      const produced = v.production?.p50 ?? 0;
+      const spareYearly = Math.max(0, v.capacity.p50 - produced);
+      if (spareYearly <= 0) continue;
+      const idle = produced === 0;
+      // Idle capacity has no customers yet (any trade "from" those countries is re-export,
+      // not production), so it is shared by demand; producing sources by past purchases.
+      const { share, method } = customerShare(totals, idle ? [] : countries, req.country);
+      const ramp = idle ? RAMP.idle : RAMP.producing;
+      substitutes.push({
+        id: `substitute:${subject}`,
+        countries,
+        spareYearly,
+        share,
+        shareMethod: method,
+        idle,
+        startWeek: ramp.start,
+        rampWeeks: ramp.weeks,
+        confidence: Math.min(v.capacity.trust, v.production?.trust ?? v.capacity.trust),
+      });
+    }
+    for (const sub of substitutes) {
+      inflows.push({
+        id: sub.id,
+        to: baseMarket,
+        weekly: 0,
+        substitute: true,
+        schedule: rampSchedule(
+          (sub.spareYearly * sub.share) / 52,
+          sub.startWeek,
+          sub.rampWeeks,
+          req.horizon,
+        ),
+      });
+    }
+  }
+  const qualification = (key: string) =>
+    req.qualificationWeeks[key] ?? DEFAULT_QUALIFICATION_WEEKS[key] ?? FALLBACK_QUALIFICATION_WEEKS;
+  const sitesQualified = sites.map((x) => {
+    if (x.drawsFrom !== baseMarket) return x;
+    const sector = x.id.startsWith('unattributed:')
+      ? 'unattributed'
+      : (graph.nodes.find((n) => n.id === x.id)?.sector_id ?? '');
+    return { ...x, qualifiedFromWeek: qualification(sector) };
+  });
+
   return {
     input: {
       markets: simMarkets,
-      sites,
+      sites: sitesQualified,
       inflows,
       shock: {
         inflows: exposed,
@@ -234,6 +324,7 @@ export function buildInput(data: ScenarioData, req: ScenarioRequestBody): Built 
     marketMaterial,
     inflowOrigin,
     originShare,
+    substitutes,
     weekly,
     syntheticEdges,
     confidence,
@@ -260,6 +351,13 @@ export function runScenario(
 ): Omit<ScenarioResponseBody, 'id'> & { id: string } {
   const built = buildInput(data, req);
   const runs: BoundsRun = simulateWithBounds(built.input);
+  // The same scenario without substitutes, for the "with / without" gap curve.
+  const runsWithout: BoundsRun = req.substitutes
+    ? simulateWithBounds({
+        ...built.input,
+        inflows: built.input.inflows.filter((f) => !f.substitute),
+      })
+    : runs;
   const start = meta.asOf.toISOString().slice(0, 10);
   const receivedAt = meta.asOf.toISOString();
   const source = { id: `rule:${ENGINE_VERSION}`, name: 'Scenario engine (v1)' };
@@ -304,6 +402,12 @@ export function runScenario(
     const tts = [runs.central, runs.low, runs.high].map((r) => r.timeToSurvive[s.id] ?? null);
     const anyShort = tts.some((t) => t !== null);
     const asWeeks = tts.map((t) => t ?? req.horizon) as [number, number, number];
+    // Recovery is only defined where a run ran short; one that never recovers counts as the
+    // horizon (">= horizon").
+    const ttr = [runs.central, runs.low, runs.high].map((r, i) =>
+      tts[i] === null ? null : (r.timeToRecover[s.id] ?? req.horizon),
+    );
+    const ttrWeeks = ttr.map((t) => t ?? 0) as [number, number, number];
     return {
       id: s.id,
       name: info.name,
@@ -316,6 +420,11 @@ export function runScenario(
       timeToSurvive: anyShort
         ? q(spread(asWeeks[0], asWeeks[1], asWeeks[2]), 'weeks', info.synthetic, null)
         : null,
+      timeToRecover:
+        ttr[0] === null
+          ? null
+          : q(spread(ttrWeeks[0], ttrWeeks[1], ttrWeeks[2]), 'weeks', info.synthetic, null),
+      qualifiedFromWeek: s.qualifiedFromWeek ?? 0,
       weeks: runs.central.weeks.map((w) => ({
         week: w.week,
         received: q(siteValue(w.week, s.id, 'received'), 'kg/week', info.synthetic, w.week),
@@ -332,7 +441,7 @@ export function runScenario(
     id: m.id,
     material: built.marketMaterial.get(m.id)!,
     weeks: runs.central.weeks.map((w) => {
-      const val = (f: 'supply' | 'demand') =>
+      const val = (f: 'supply' | 'demand' | 'substituteUsed') =>
         spread(
           w.markets[m.id]![f],
           runs.low.weeks[w.week]!.markets[m.id]![f],
@@ -347,29 +456,55 @@ export function runScenario(
           syntheticMarket(m.id) || sites.some((s) => s.market === m.id && s.synthetic),
           w.week,
         ),
+        substituteUsed: q(val('substituteUsed'), 'kg/week', false, w.week),
       };
     }),
   }));
 
+  const substitutes = built.substitutes.map((sub) => {
+    const flow = built.input.inflows.find((f) => f.id === sub.id)!;
+    const inferred = (v: number, unit: string): Quantity => ({
+      ...q([v, v, v], unit, false, null),
+      confidence: sub.confidence,
+      source: {
+        id: 'usgs-mcs-2026',
+        name: 'U.S. Geological Survey, MCS 2026 (capacity - production)',
+      },
+    });
+    return {
+      id: sub.id,
+      countries: sub.countries,
+      spareYearly: inferred(sub.spareYearly, 'kg/year'),
+      share: { ...inferred(sub.share, 'share'), source },
+      shareMethod: sub.shareMethod,
+      startWeek: sub.startWeek,
+      rampWeeks: sub.rampWeeks,
+      idle: sub.idle,
+      weeks: (flow.schedule ?? []).map((v, week) => ({
+        week,
+        available: q([v, v, v], 'kg/week', false, week),
+      })),
+    };
+  });
+
   const materials = [...new Set(built.input.markets.map((m) => built.marketMaterial.get(m.id)!))];
   const gaps = materials.map((material) => {
     const users = sites.filter((s) => built.marketMaterial.get(s.market) === material);
-    return {
-      material,
-      weeks: runs.central.weeks.map((w) => {
-        const sum = (r: BoundsRun['central']) =>
-          users.reduce((a, s) => a + r.weeks[w.week]!.sites[s.id]!.short, 0);
+    const curve = (r: BoundsRun) =>
+      r.central.weeks.map((w) => {
+        const sum = (run: BoundsRun['central']) =>
+          users.reduce((a, s) => a + run.weeks[w.week]!.sites[s.id]!.short, 0);
         return {
           week: w.week,
           short: q(
-            spread(sum(runs.central), sum(runs.low), sum(runs.high)),
+            spread(sum(r.central), sum(r.low), sum(r.high)),
             'kg/week',
             users.some((s) => s.synthetic),
             w.week,
           ),
         };
-      }),
-    };
+      });
+    return { material, weeks: curve(runs), weeksWithout: curve(runsWithout) };
   });
 
   return {
@@ -386,21 +521,26 @@ export function runScenario(
       horizon: req.horizon,
       stockWeeks: req.stockWeeks,
       reexports: req.reexports,
+      substitutes: req.substitutes,
+      qualificationWeeks: req.qualificationWeeks,
     },
-    inflows: built.input.inflows.map((f) => {
-      const w = built.weekly.get(f.id) ?? 0;
-      return {
-        id: f.id,
-        origin: built.inflowOrigin.get(f.id)!,
-        market: f.to,
-        weekly: q([w, w, w], 'kg/week', false, null),
-        shocked: (built.originShare.get(f.id)?.share ?? 0) > 0,
-        originShare: originShareQuantity(f.id),
-        shareMethod: built.originShare.get(f.id)!.method,
-      };
-    }),
+    inflows: built.input.inflows
+      .filter((f) => !f.substitute)
+      .map((f) => {
+        const w = built.weekly.get(f.id) ?? 0;
+        return {
+          id: f.id,
+          origin: built.inflowOrigin.get(f.id)!,
+          market: f.to,
+          weekly: q([w, w, w], 'kg/week', false, null),
+          shocked: (built.originShare.get(f.id)?.share ?? 0) > 0,
+          originShare: originShareQuantity(f.id),
+          shareMethod: built.originShare.get(f.id)!.method,
+        };
+      }),
     markets,
     sites,
+    substitutes,
     gaps,
   };
 }

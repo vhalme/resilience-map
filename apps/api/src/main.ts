@@ -7,6 +7,7 @@ import {
   insertScenarioRun,
   latestCoveredMonths,
   latestForMonths,
+  latestNodeValues,
   latestForMonth,
   materialLinks,
   neighbourhood,
@@ -48,6 +49,7 @@ const app = buildApp({
   countryGraph: (country) => countryGraph(db, country),
   latestCoveredMonths: (q) => latestCoveredMonths(db, q),
   latestForMonths: (q) => latestForMonths(db, q),
+  latestNodeValues: (q) => latestNodeValues(db, q),
   insertScenarioRun: (run) => insertScenarioRun(db, run),
   getScenarioRun: (id) => getScenarioRun(db, id),
 });

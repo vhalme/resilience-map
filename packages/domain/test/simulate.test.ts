@@ -154,3 +154,47 @@ describe('allocate', () => {
     expect([m.get('a'), m.get('c'), m.get('b')]).toEqual([7.5, 7.5, 0]);
   });
 });
+
+describe('substitution (SPEC C3)', () => {
+  // China stops; a substitute source delivers 60/wk from week 2 into the gallium market.
+  const withSubstitute = (qualifiedFromWeek: number) =>
+    base({
+      shock: stopChina,
+      inflows: [
+        ...base().inflows,
+        {
+          id: 'sub',
+          to: 'ga',
+          weekly: 0,
+          substitute: true,
+          schedule: [0, 0, 60, 60, 60, 60, 60, 60, 60, 60],
+        },
+      ],
+      sites: base().sites.map((s) => (s.drawsFrom === 'ga' ? { ...s, qualifiedFromWeek } : s)),
+    });
+
+  it('is not hit by the shock and closes the gap once buyers are qualified', () => {
+    const r = simulate(withSubstitute(0));
+    expect(totalShort(r, 1)).toBeGreaterThan(0);
+    expect(r.weeks[2]!.sites.plant!.short).toBeCloseTo(0);
+    expect(r.timeToSurvive.plant).toBe(0);
+    expect(r.timeToRecover.plant).toBe(2);
+  });
+
+  it('waits for qualification: arrived supply is unusable until then', () => {
+    const r = simulate(withSubstitute(5));
+    expect(r.weeks[3]!.sites.plant!.short).toBeGreaterThan(0);
+    expect(r.weeks[3]!.markets.ga!.substituteUsed).toBe(0);
+    expect(r.timeToRecover.plant).toBe(5);
+  });
+
+  it('keeps waiting substitute supply for later, not lost', () => {
+    const r = simulate(withSubstitute(5));
+    // weeks 2-4 deliver 3 x 60 = 180 that no one may use yet
+    expect(r.weeks[4]!.markets.ga!.substituteSupply).toBeCloseTo(180);
+  });
+
+  it('has no Time to Recover where there was no gap', () => {
+    expect(simulate(base()).timeToRecover.plant).toBeNull();
+  });
+});

@@ -122,6 +122,7 @@ const reader: ObservationReader = {
   materialLinks: () => Promise.resolve([{ from: 'gallium', to: 'gaas_wafer' }]),
   countryGraph: () => Promise.resolve({ nodes, edges, foreign }),
   latestCoveredMonths: () => Promise.resolve(months),
+  latestNodeValues: () => Promise.resolve([]),
   latestForMonths: () => Promise.resolve(edges.flatMap((e) => months.map((m) => obs(e.id, m)))),
   insertScenarioRun: (r) => {
     stored.set(r.id, {
@@ -212,6 +213,76 @@ describe('re-exports (decision 2026-11-27, option B)', () => {
     ]);
     expect(body.inflows.find((f) => f.origin === 'JP')!.shareMethod).toBe('none');
     expect(body.assumptions.reexports).toBe('adjust');
+  });
+});
+
+describe('substitution (C3)', () => {
+  // Invented USGS-style figures: Japan has 10 t/year capacity and produces 3 t.
+  const node = (subject: string, field: string, kg: number): Observation => ({
+    ...obs('market:CN:gallium->market:DE:gallium', '2025-01-01'),
+    id: `${subject}${field}`,
+    subject_kind: 'node',
+    subject_id: subject,
+    field,
+    p10: kg,
+    p50: kg,
+    p90: kg,
+    unit: 'kg/year',
+    source_id: 'usgs-mcs-2026',
+    trust: 0.6,
+    synthetic: false,
+  });
+  const withCapacity: ObservationReader = {
+    ...reader,
+    latestNodeValues: () =>
+      Promise.resolve([
+        node('market:JP:gallium', 'capacity', 10_000),
+        node('market:JP:gallium', 'production', 3_000),
+        node('market:CN:gallium', 'capacity', 1_600_000), // the shocked origin: never a substitute
+        // idle capacity in a pool that includes the focus country itself
+        node('countries:DE+HU:gallium', 'capacity', 50_000),
+      ]),
+  };
+  async function run(payload: Record<string, unknown>) {
+    const res = await buildApp(withCapacity).inject({
+      method: 'POST',
+      url: '/api/scenarios',
+      payload,
+    });
+    return ScenarioResponse.parse(res.json());
+  }
+
+  it('offers spare capacity, never the shocked origin, ramping from its start week', async () => {
+    const body = await run({ ...request, stockWeeks: { semiconductors: 0, unattributed: 0 } });
+    expect(body.substitutes.map((x) => x.countries).sort()).toEqual([['DE', 'HU'], ['JP']]);
+    const jp = body.substitutes.find((x) => x.countries[0] === 'JP')!;
+    expect(jp.spareYearly.p50).toBe(7_000);
+    expect(jp.shareMethod).toBe('existing_customers');
+    expect(jp.weeks[jp.startWeek - 1]!.available.p50).toBe(0);
+    expect(jp.weeks[jp.startWeek]!.available.p50).toBeGreaterThan(0);
+  });
+
+  it('shares idle capacity by demand, not by past (re-)exports', async () => {
+    const body = await run(request);
+    const idle = body.substitutes.find((x) => x.idle)!;
+    expect(idle.shareMethod).toBe('demand_share');
+    expect(idle.share.p50).toBeGreaterThan(0);
+  });
+
+  it('closes part of the gap only after buyers are qualified', async () => {
+    const body = await run({ ...request, stockWeeks: { semiconductors: 0, unattributed: 0 } });
+    const plant = body.sites.find((x) => x.id === 'site:plant')!;
+    expect(plant.qualifiedFromWeek).toBe(8); // semiconductors default
+    expect(plant.timeToRecover!.p50).toBeGreaterThanOrEqual(8);
+    const gallium = body.gaps.find((g) => g.material === 'gallium')!;
+    const last = request.horizon - 1;
+    expect(gallium.weeks[last]!.short.p50).toBeLessThan(gallium.weeksWithout[last]!.short.p50);
+    expect(gallium.weeks[2]!.short.p50).toBeCloseTo(gallium.weeksWithout[2]!.short.p50);
+  });
+
+  it('can be switched off', async () => {
+    const body = await run({ ...request, substitutes: false });
+    expect(body.substitutes).toEqual([]);
   });
 });
 

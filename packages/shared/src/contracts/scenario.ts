@@ -28,6 +28,12 @@ export const ScenarioRequest = z.object({
    * from the origin (one step); direct_only: only direct imports from the origin
    */
   reexports: z.enum(['adjust', 'direct_only']).default('adjust'),
+  /** add substitute supply from spare and idle capacity elsewhere (C3) */
+  substitutes: z.boolean().default(true),
+  /** weeks before a sector may use gallium from a new source, by sector id + "unattributed" */
+  qualificationWeeks: z
+    .record(z.string(), plainNumber('qualification delay in weeks, an assumption').min(0).max(104))
+    .default({}),
   horizon: plainNumber('weeks to simulate').int().min(1).max(104).default(26),
   /** stock cover in weeks of demand, by sector id, plus "unattributed" */
   stockWeeks: z
@@ -49,6 +55,13 @@ const SiteResult = z.object({
   demand: QuantitySchema,
   /** first week short; null when no run ever runs short within the horizon */
   timeToSurvive: QuantitySchema.nullable(),
+  /**
+   * first week no longer short after that; null if never short. A value equal to the
+   * horizon means "not recovered within the horizon".
+   */
+  timeToRecover: QuantitySchema.nullable(),
+  /** first week this buyer may use substitute supply */
+  qualifiedFromWeek: plainNumber('qualification: first week a new source is usable'),
   weeks: z.array(
     z.object({
       week: Week,
@@ -80,6 +93,8 @@ export const ScenarioResponse = z.object({
     horizon: plainNumber('weeks simulated'),
     stockWeeks: z.record(z.string(), plainNumber('stock cover in weeks')),
     reexports: z.enum(['adjust', 'direct_only']),
+    substitutes: z.boolean(),
+    qualificationWeeks: z.record(z.string(), plainNumber('qualification delay in weeks')),
   }),
   inflows: z.array(
     z.object({
@@ -97,15 +112,39 @@ export const ScenarioResponse = z.object({
     z.object({
       id: z.string(),
       material: z.string(),
-      weeks: z.array(z.object({ week: Week, supply: QuantitySchema, demand: QuantitySchema })),
+      weeks: z.array(
+        z.object({
+          week: Week,
+          supply: QuantitySchema,
+          demand: QuantitySchema,
+          substituteUsed: QuantitySchema,
+        }),
+      ),
     }),
   ),
   sites: z.array(SiteResult),
+  substitutes: z.array(
+    z.object({
+      id: z.string(),
+      countries: z.array(z.string()),
+      /** capacity minus production, per year (USGS) */
+      spareYearly: QuantitySchema,
+      /** the focus country's share of it */
+      share: QuantitySchema,
+      shareMethod: z.enum(['existing_customers', 'demand_share']),
+      startWeek: plainNumber('first week supply can arrive, an assumption'),
+      rampWeeks: plainNumber('weeks to reach full spare output, an assumption'),
+      idle: z.boolean(),
+      weeks: z.array(z.object({ week: Week, available: QuantitySchema })),
+    }),
+  ),
   /** shortfall summed over the users of each material: the gap curve */
   gaps: z.array(
     z.object({
       material: z.string(),
       weeks: z.array(z.object({ week: Week, short: QuantitySchema })),
+      /** the same gap with substitutes switched off, for comparison */
+      weeksWithout: z.array(z.object({ week: Week, short: QuantitySchema })),
     }),
   ),
 });

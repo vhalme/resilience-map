@@ -53,7 +53,8 @@ protocol and test vectors are fixed.
       as pseudo-sites, low/high stock bounds), stored and reproducible (tested)
 - [x] Re-exports within the EU: option B, one-step tracing by each member's own imports
       (default on; direct-only for comparison)
-- [ ] Substitution (C3): potential supply, ramp-up, qualification, allocation; tests
+- [x] Substitution (C3): spare and idle capacity (USGS), share by existing customers or
+      demand, ramp-up, qualification, Time to Recover, gap with/without; tests
 - [ ] Scenario screen: flow by step, Time to Survive / Recover, gap curve, timeline
 
 ## Phase 3 - C5 identity, audit, monitoring
@@ -134,3 +135,6 @@ protocol and test vectors are fixed.
   decision needed on how to treat re-exports within the EU.
 - 2026-11-27: re-export tracing (option B): Germany's exposure to a China stop rises from 31%
   to 44% of its gallium supply; synthetic plants run short from week 9 instead of 13.
+- 2026-11-27: substitution on real data (China stop, re-exports traced, 52 weeks): spare
+  capacity in Japan and Russia cuts Germany's gallium gap from 212 to 81 kg/week from about
+  week 12, but does not close it within a year; idle capacity restarts only from week 26.

@@ -73,3 +73,23 @@ export async function latestCoveredMonths(
     .execute();
   return rows.map((r) => r.period_start).reverse();
 }
+
+/**
+ * Newest value per node and field for a material (e.g. USGS production and capacity),
+ * newest period first, as known at `asOf`.
+ */
+export async function latestNodeValues(
+  db: Kysely<Database>,
+  q: { material: string; fields: string[]; asOf?: Date },
+): Promise<Observation[]> {
+  const result = await sql<Observation>`
+    SELECT DISTINCT ON (subject_id, field) *
+    FROM observation
+    WHERE subject_kind = 'node'
+      AND material_id = ${q.material}
+      AND field = ANY(${q.fields})
+      AND received_at <= ${q.asOf ?? new Date()}
+    ORDER BY subject_id, field, period_start DESC, received_at DESC, id DESC
+  `.execute(db);
+  return result.rows;
+}

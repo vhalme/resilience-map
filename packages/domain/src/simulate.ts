@@ -39,6 +39,11 @@ export interface SimSite {
   outputTo?: string;
   /** output per unit used (gallium content basis: 1) */
   yield?: number;
+  /**
+   * First week this buyer may use substitute supply (qualification, SPEC C3); default 0.
+   * Supply from its usual sources is usable at once.
+   */
+  qualifiedFromWeek?: number;
 }
 
 /** Supply into a market from outside the simulated set, e.g. imports from China. */
@@ -47,6 +52,12 @@ export interface SimInflow {
   to: string;
   /** baseline weekly volume, kg */
   weekly: number;
+  /**
+   * Substitute supply (SPEC C3): arrives by `schedule` (kg per week, from week 0) instead of
+   * `weekly`, is not hit by the shock, and is usable only by qualified buyers.
+   */
+  substitute?: boolean;
+  schedule?: readonly number[];
 }
 
 export interface Shock {
@@ -84,6 +95,10 @@ export interface MarketWeek {
   demand: number;
   /** left in the market after the draws (becomes next week's market stock) */
   leftover: number;
+  /** substitute supply that arrived or was waiting this week */
+  substituteSupply: number;
+  /** substitute supply drawn by qualified buyers */
+  substituteUsed: number;
 }
 
 export interface SimWeek {
@@ -96,6 +111,8 @@ export interface SimResult {
   weeks: SimWeek[];
   /** first week a site is short by more than 1% of its demand; null if never */
   timeToSurvive: Record<string, number | null>;
+  /** first week after that in which it is no longer short; null if not within the horizon */
+  timeToRecover: Record<string, number | null>;
 }
 
 const SHORT_THRESHOLD = 0.01;
@@ -110,6 +127,8 @@ export function simulate(input: SimInput): SimResult {
   const markets = [...input.markets].sort((a, b) => a.stage - b.stage || a.id.localeCompare(b.id));
   const siteStock = new Map(input.sites.map((s) => [s.id, s.stock]));
   const marketStock = new Map(input.markets.map((m) => [m.id, m.stock ?? 0]));
+  // Substitute supply waits in its own pool: only qualified buyers may draw on it.
+  const substituteStock = new Map(input.markets.map((m) => [m.id, 0]));
   const exposed = new Map((input.shock?.inflows ?? []).map((f) => [f.id, f.share]));
   const weeks: SimWeek[] = [];
 
@@ -124,7 +143,7 @@ export function simulate(input: SimInput): SimResult {
 
     for (const m of markets) {
       const inflow = input.inflows
-        .filter((f) => f.to === m.id)
+        .filter((f) => f.to === m.id && !f.substitute)
         .reduce(
           (a, f) =>
             a + f.weekly * (active ? arriving(exposed.get(f.id) ?? 0, input.shock!.remaining) : 1),
@@ -136,10 +155,29 @@ export function simulate(input: SimInput): SimResult {
       const shares = allocate(supply, buyers, input.rule);
       const drawn = [...shares.values()].reduce((a, v) => a + v, 0);
       marketStock.set(m.id, supply - drawn);
-      marketWeeks[m.id] = { supply, demand, leftover: supply - drawn };
+
+      // Substitute supply, then, to qualified buyers for what they still lack.
+      const substituteSupply =
+        substituteStock.get(m.id)! +
+        input.inflows
+          .filter((f) => f.to === m.id && f.substitute)
+          .reduce((a, f) => a + (f.schedule?.[week] ?? 0), 0);
+      const qualified = buyers
+        .filter((s) => week >= (s.qualifiedFromWeek ?? 0))
+        .map((s) => ({ id: s.id, priority: s.priority, demand: s.demand - shares.get(s.id)! }));
+      const extra = allocate(substituteSupply, qualified, input.rule);
+      const substituteUsed = [...extra.values()].reduce((a, v) => a + v, 0);
+      substituteStock.set(m.id, substituteSupply - substituteUsed);
+      marketWeeks[m.id] = {
+        supply,
+        demand,
+        leftover: supply - drawn,
+        substituteSupply,
+        substituteUsed,
+      };
 
       for (const s of buyers) {
-        const received = shares.get(s.id)!;
+        const received = shares.get(s.id)! + (extra.get(s.id) ?? 0);
         const available = received + siteStock.get(s.id)!;
         const used = Math.min(s.demand, available);
         siteStock.set(s.id, available - used);
@@ -152,11 +190,15 @@ export function simulate(input: SimInput): SimResult {
   }
 
   const timeToSurvive: Record<string, number | null> = {};
+  const timeToRecover: Record<string, number | null> = {};
   for (const s of input.sites) {
-    const first = weeks.find((w) => w.sites[s.id]!.short > SHORT_THRESHOLD * s.demand);
+    const short = (w: SimWeek) => w.sites[s.id]!.short > SHORT_THRESHOLD * s.demand;
+    const first = weeks.find(short);
     timeToSurvive[s.id] = first ? first.week : null;
+    const back = first ? weeks.find((w) => w.week > first.week && !short(w)) : undefined;
+    timeToRecover[s.id] = back ? back.week : null;
   }
-  return { weeks, timeToSurvive };
+  return { weeks, timeToSurvive, timeToRecover };
 }
 
 /**
