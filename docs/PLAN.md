@@ -47,9 +47,13 @@ protocol and test vectors are fixed.
 
 ## Phase 2 - C2 shock, C3 substitution
 
-- [ ] Pure shock propagation with stock cover; tests per SPEC
-- [ ] Substitution ranking and coverage over time; tests
-- [ ] Scenario runs stored (inputs, data version, outputs); Scenario and Substitutes screens
+- [x] Pure weekly shock simulation with stock cover and sharing rules; one test per C2
+      acceptance criterion
+- [x] Scenario runs from the stored network (12-month mean baselines, unattributed buyers
+      as pseudo-sites, low/high stock bounds), stored and reproducible (tested)
+- [ ] Decide: re-exports within the EU (see log 2026-11-27)
+- [ ] Substitution (C3): potential supply, ramp-up, qualification, allocation; tests
+- [ ] Scenario screen: flow by step, Time to Survive / Recover, gap curve, timeline
 
 ## Phase 3 - C5 identity, audit, monitoring
 
@@ -123,3 +127,7 @@ protocol and test vectors are fixed.
   158 t over the period, of which 52 t after licensing began (Aug 2023) - licensing did not
   stop the flow; in Sep 2026 China was 1.3% (Russia 55%, Taiwan 32%, Japan 11%). Monthly
   series are lumpy (intermittent), as anticipated in SPEC C10.
+- 2026-11-27: first real scenario (China stops, Germany): over the last 12 months
+  Germany's largest gallium supplier was Slovakia (208 kg/week, likely re-exported Chinese
+  metal), ahead of China (149). Cutting only direct Chinese imports understates the shock;
+  decision needed on how to treat re-exports within the EU.
