@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import { allocate, simulate, type SimInput } from '../src/index.ts';
+
+/**
+ * The acceptance criteria of SPEC C2, one test each, on a small invented network:
+ *   China (60/wk) + Japan (40/wk) -> DE gallium -> plant (60/wk) and others (40/wk)
+ *   plant -> DE wafers -> radar (priority, 30/wk) and telecom (30/wk)
+ */
+function base(over: Partial<SimInput> = {}): SimInput {
+  return {
+    markets: [
+      { id: 'ga', stage: 0 },
+      { id: 'wafer', stage: 1 },
+    ],
+    inflows: [
+      { id: 'cn', to: 'ga', weekly: 60 },
+      { id: 'jp', to: 'ga', weekly: 40 },
+    ],
+    sites: [
+      { id: 'plant', drawsFrom: 'ga', demand: 60, stock: 0, priority: false, outputTo: 'wafer' },
+      { id: 'others', drawsFrom: 'ga', demand: 40, stock: 0, priority: false },
+      { id: 'radar', drawsFrom: 'wafer', demand: 30, stock: 0, priority: true },
+      { id: 'telecom', drawsFrom: 'wafer', demand: 30, stock: 0, priority: false },
+    ],
+    shock: null,
+    rule: 'pro_rata',
+    horizon: 10,
+    ...over,
+  };
+}
+
+const stopChina = { inflowIds: ['cn'], remaining: 0, fromWeek: 0, weeks: null };
+const totalShort = (r: ReturnType<typeof simulate>, week: number) =>
+  Object.values(r.weeks[week]!.sites).reduce((a, s) => a + s.short, 0);
+
+describe('simulate (SPEC C2 acceptance)', () => {
+  it('zero shock gives zero gap', () => {
+    const r = simulate(base());
+    for (let w = 0; w < 10; w++) expect(totalShort(r, w)).toBeCloseTo(0);
+    expect(Object.values(r.timeToSurvive).every((t) => t === null)).toBe(true);
+  });
+
+  it('a full shock with zero stock gives a gap equal to the lost inflow from week 0', () => {
+    const r = simulate(base({ shock: stopChina }));
+    const gaShort = r.weeks[0]!.sites.plant!.short + r.weeks[0]!.sites.others!.short;
+    expect(gaShort).toBeCloseTo(60); // China's 60/wk
+    expect(r.timeToSurvive.plant).toBe(0);
+  });
+
+  it('N weeks of stock delay a site’s gap by exactly N weeks', () => {
+    // Cut all gallium supply; "others" (40/wk) holds exactly n weeks of stock.
+    const cutAll = { inflowIds: ['cn', 'jp'], remaining: 0, fromWeek: 0, weeks: null };
+    for (const n of [1, 3, 5]) {
+      const sites = base().sites.map((s) => (s.id === 'others' ? { ...s, stock: 40 * n } : s));
+      const r = simulate(base({ sites, shock: cutAll }));
+      expect(r.timeToSurvive.others).toBe(n);
+      expect(r.timeToSurvive.plant).toBe(0); // no stock: short at once
+    }
+  });
+
+  it('pro rata gives every buyer of a market the same relative loss', () => {
+    const r = simulate(base({ shock: stopChina }));
+    const w = r.weeks[0]!.sites;
+    expect(w.plant!.received / 60).toBeCloseTo(w.others!.received / 40);
+    expect(w.plant!.received / 60).toBeCloseTo(0.4);
+  });
+
+  it('priority serves priority buyers in full before others get anything', () => {
+    const r = simulate(base({ shock: stopChina, rule: 'priority' }));
+    const w = r.weeks[0]!.sites;
+    // the plant gets 40% of 60 = 24 wafers' worth; radar (priority) needs 30
+    expect(w.radar!.received).toBeCloseTo(24);
+    expect(w.telecom!.received).toBeCloseTo(0);
+  });
+
+  it('conserves gallium content across steps', () => {
+    const r = simulate(base({ shock: stopChina }));
+    for (const wk of r.weeks) {
+      const plant = wk.sites.plant!;
+      // what the plant used is exactly what reached the wafer market (yield 1)
+      expect(
+        wk.markets.wafer!.supply - (r.weeks[wk.week - 1]?.markets.wafer!.leftover ?? 0),
+      ).toBeCloseTo(plant.used);
+    }
+    const demand = { plant: 60, others: 40, radar: 30, telecom: 30 } as Record<string, number>;
+    for (const wk of r.weeks)
+      for (const [id, s] of Object.entries(wk.sites))
+        expect(s.used + s.short).toBeCloseTo(demand[id]!);
+  });
+
+  it('a shock that ends lets supply recover', () => {
+    const r = simulate(base({ shock: { ...stopChina, weeks: 3 } }));
+    expect(totalShort(r, 2)).toBeGreaterThan(0);
+    expect(totalShort(r, 3)).toBeCloseTo(0);
+  });
+
+  it('carries the loss one step down: wafer users are short because the plant is', () => {
+    const r = simulate(base({ shock: stopChina }));
+    expect(r.weeks[0]!.sites.telecom!.short).toBeGreaterThan(0);
+  });
+
+  it('refuses inputs it cannot simulate honestly', () => {
+    expect(() => simulate(base({ horizon: 0 }))).toThrow();
+    expect(() =>
+      simulate(
+        base({ sites: [{ id: 'x', drawsFrom: 'nowhere', demand: 1, stock: 0, priority: false }] }),
+      ),
+    ).toThrow(/unknown market/);
+    expect(() =>
+      simulate(
+        base({
+          sites: [
+            { id: 'x', drawsFrom: 'wafer', demand: 1, stock: 0, priority: false, outputTo: 'ga' },
+          ],
+        }),
+      ),
+    ).toThrow(/downstream/);
+    expect(() => simulate(base({ shock: { ...stopChina, remaining: 2 } }))).toThrow();
+  });
+});
+
+describe('allocate', () => {
+  const buyers = [
+    { id: 'a', demand: 30, priority: true },
+    { id: 'b', demand: 70, priority: false },
+  ];
+  it('never gives more than demand', () => {
+    const m = allocate(500, buyers, 'pro_rata');
+    expect([m.get('a'), m.get('b')]).toEqual([30, 70]);
+  });
+  it('shares priority supply pro rata among priority buyers when short', () => {
+    const m = allocate(15, [...buyers, { id: 'c', demand: 30, priority: true }], 'priority');
+    expect([m.get('a'), m.get('c'), m.get('b')]).toEqual([7.5, 7.5, 0]);
+  });
+});

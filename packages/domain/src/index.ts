@@ -3,3 +3,4 @@ export * from './concentration.ts';
 export * from './countries.ts';
 export * from './imports.ts';
 export * from './network.ts';
+export * from './simulate.ts';
