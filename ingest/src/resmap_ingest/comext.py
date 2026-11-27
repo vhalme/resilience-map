@@ -16,8 +16,9 @@ from __future__ import annotations
 
 import calendar
 import re
+import time
 import urllib.request
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
@@ -92,21 +93,55 @@ def published_dates() -> dict[str, datetime]:
         return parse_listing(resp.read().decode("utf-8", errors="replace"))
 
 
-def download(month: str, published: datetime, cache: Path) -> Path:
-    """Fetch one monthly release unless that published version is already cached."""
+SEVEN_ZIP_MAGIC = b"7z\xbc\xaf\x27\x1c"
+RETRY_WAITS_S = (30, 90, 270)
+PAUSE_BETWEEN_DOWNLOADS_S = 2
+
+
+def is_7z(path: Path) -> bool:
+    with path.open("rb") as f:
+        return f.read(len(SEVEN_ZIP_MAGIC)) == SEVEN_ZIP_MAGIC
+
+
+def download(
+    month: str,
+    published: datetime,
+    cache: Path,
+    waits: tuple[float, ...] = RETRY_WAITS_S,
+    sleep: Callable[[float], None] = time.sleep,
+    fetch: Callable[[str, Path], None] | None = None,
+) -> Path:
+    """Fetch one monthly release unless that published version is already cached.
+
+    The server sometimes answers 200 with an HTML "temporarily unavailable" page, so every
+    download is checked against the 7z signature; a bad response is discarded (never cached)
+    and retried after a growing wait.
+    """
     cache.mkdir(parents=True, exist_ok=True)
     stamp = published.astimezone(ZoneInfo("UTC")).strftime("%Y%m%dT%H%M%SZ")
     target = cache / f"full_v2_{month}_{stamp}.7z"
-    if not target.exists():
-        tmp = target.with_suffix(".part")
-        with (
-            urllib.request.urlopen(BULK_URL.format(month=month), timeout=600) as resp,
-            tmp.open("wb") as out,
-        ):
-            while chunk := resp.read(1 << 20):
-                out.write(chunk)
-        tmp.rename(target)
-    return target
+    if target.exists() and is_7z(target):
+        return target
+    get = fetch or _fetch
+    tmp = target.with_suffix(".part")
+    for attempt, wait in enumerate((*waits, None)):
+        get(BULK_URL.format(month=month), tmp)
+        if is_7z(tmp):
+            tmp.rename(target)
+            sleep(PAUSE_BETWEEN_DOWNLOADS_S)
+            return target
+        tmp.unlink()
+        if wait is None:
+            break
+        print(f"{month}: not a 7z archive (attempt {attempt + 1}), retrying in {wait}s")
+        sleep(wait)
+    raise RuntimeError(f"{month}: no valid archive after {len(waits) + 1} attempts")
+
+
+def _fetch(url: str, into: Path) -> None:
+    with urllib.request.urlopen(url, timeout=600) as resp, into.open("wb") as out:
+        while chunk := resp.read(1 << 20):
+            out.write(chunk)
 
 
 def extract(archive: Path, into: Path) -> Path:

@@ -108,3 +108,45 @@ def test_observation_refuses_a_naive_received_date():
             basis="reported",
             synthetic=False,
         )
+
+
+def make_fetch(responses: list[bytes]):
+    """A fake download that serves the given bodies in order."""
+    calls: list[str] = []
+
+    def fetch(url: str, into: Path) -> None:
+        calls.append(url)
+        into.write_bytes(responses[len(calls) - 1])
+
+    return fetch, calls
+
+
+ARCHIVE = comext.SEVEN_ZIP_MAGIC + b"rest of an archive"
+ERROR_PAGE = b"<!DOCTYPE html><title>Server temporarily unavailable</title>"
+
+
+def test_retries_when_the_server_sends_an_error_page(tmp_path: Path):
+    fetch, calls = make_fetch([ERROR_PAGE, ARCHIVE])
+    waits: list[float] = []
+    path = comext.download(
+        "202206", PUBLISHED, tmp_path, waits=(1,), sleep=waits.append, fetch=fetch
+    )
+    assert path.read_bytes() == ARCHIVE
+    assert len(calls) == 2
+    assert waits[0] == 1  # waited before retrying
+
+
+def test_never_caches_an_error_page(tmp_path: Path):
+    fetch, _ = make_fetch([ERROR_PAGE, ERROR_PAGE])
+    with pytest.raises(RuntimeError, match="no valid archive"):
+        comext.download(
+            "202206", PUBLISHED, tmp_path, waits=(1,), sleep=lambda _: None, fetch=fetch
+        )
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_uses_a_valid_cached_archive_without_downloading(tmp_path: Path):
+    fetch, calls = make_fetch([ARCHIVE])
+    comext.download("202206", PUBLISHED, tmp_path, sleep=lambda _: None, fetch=fetch)
+    comext.download("202206", PUBLISHED, tmp_path, sleep=lambda _: None, fetch=fetch)
+    assert len(calls) == 1
