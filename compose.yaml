@@ -1,12 +1,14 @@
-# Local stack. `docker compose up -d` then `pnpm seed` (see README).
+# Local stack. `docker compose up -d --build` then `pnpm seed` (see README).
 # Credentials come from .env (copy .env.example); they are for local development only.
+x-db-env: &db-env
+  POSTGRES_USER: ${POSTGRES_USER:-resmap_owner}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-resmap_owner_local}
+  POSTGRES_DB: ${POSTGRES_DB:-resmap}
+
 services:
   postgres:
     image: postgres:17
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-resmap_owner}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-resmap_owner_local}
-      POSTGRES_DB: ${POSTGRES_DB:-resmap}
+    environment: *db-env
     ports:
       - '${POSTGRES_PORT:-5433}:5432'
     volumes:
@@ -16,6 +18,46 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  # One-shot: schema migrations as owner, then the API's login role
+  migrate:
+    build: { context: ., target: migrate }
+    environment:
+      DATABASE_URL_OWNER: postgres://${POSTGRES_USER:-resmap_owner}:${POSTGRES_PASSWORD:-resmap_owner_local}@postgres:5432/${POSTGRES_DB:-resmap}
+      APP_DB_USER: ${APP_DB_USER:-resmap_api}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-resmap_api_local}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    build: { context: ., target: api }
+    environment:
+      DATABASE_URL: postgres://${APP_DB_USER:-resmap_api}:${APP_DB_PASSWORD:-resmap_api_local}@postgres:5432/${POSTGRES_DB:-resmap}
+      PORT: '3000'
+    ports:
+      - '${API_PORT:-3100}:3000'
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build: { context: ., target: web }
+    environment:
+      API_URL: http://api:3000
+    ports:
+      - '${WEB_PORT:-8088}:8080'
+    depends_on:
+      api: { condition: service_healthy }
 
 volumes:
   pgdata:
