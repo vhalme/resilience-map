@@ -114,3 +114,8 @@ protocol and test vectors are fixed.
   added; ADR 0003 superseded in part. Interactive mockups on a design canvas.
 - 2026-11-27: Phase 0 skeleton on branch `phase-0-skeleton`. TypeScript pinned to 6.0
   (typescript-eslint supports < 6.1). Open: ADRs 0005-0007 and 0010-0014.
+- 2026-11-27: Comext CN 8112 92 89 loaded 2021-01 to 2026-09 (one vintage, release of
+  2026-11-13; coverage recorded for every month). EU imports from outside the EU: China
+  158 t over the period, of which 52 t after licensing began (Aug 2023) - licensing did not
+  stop the flow; in Sep 2026 China was 1.3% (Russia 55%, Taiwan 32%, Japan 11%). Monthly
+  series are lumpy (intermittent), as anticipated in SPEC C10.
