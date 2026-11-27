@@ -6,6 +6,7 @@ import {
   createDb,
   latestObservation,
   latestTradeObservations,
+  neighbourhood,
   parseTradeEdge,
   seedFixtures,
   type Database,
@@ -158,6 +159,45 @@ describe.skipIf(!enabled)('evidence layer (Postgres)', () => {
     expect(after.map((o) => o.p50)).toEqual([16]);
     expect(before.map((o) => o.p50)).toEqual([14]);
     expect(parseTradeEdge(after[0]!.subject_id)).toEqual({ origin: 'CN', destination: 'DE' });
+  });
+
+  it('finds a neighbourhood within n steps in both directions, and survives a cycle', async () => {
+    const t = crypto.randomUUID().slice(0, 8);
+    const m = `mat${t}`;
+    await app
+      .insertInto('material')
+      .values({ id: m, name: m, kind: 'commodity', unit: 'kg' })
+      .execute();
+    const node = (id: string) => ({
+      id: `${t}:${id}`,
+      kind: 'market' as const,
+      country: 'XT',
+      material_id: m,
+      company_id: null,
+      sector_id: null,
+      name: id,
+      synthetic: true,
+    });
+    await app.insertInto('node').values(['a', 'b', 'c', 'd'].map(node)).execute();
+    const edge = (from: string, to: string) => ({
+      id: `${t}:${from}->${to}`,
+      from_node: `${t}:${from}`,
+      to_node: `${t}:${to}`,
+      material_id: m,
+      kind: 'trade' as const,
+      synthetic: true,
+    });
+    // a -> b -> c -> a is a cycle; c -> d hangs off it
+    await app
+      .insertInto('edge')
+      .values([edge('a', 'b'), edge('b', 'c'), edge('c', 'a'), edge('c', 'd')])
+      .execute();
+
+    const one = await neighbourhood(app, `${t}:a`, 1);
+    expect(one.nodes.map((n) => n.name).sort()).toEqual(['a', 'b', 'c']); // b downstream, c upstream
+    const two = await neighbourhood(app, `${t}:a`, 2);
+    expect(two.nodes.map((n) => n.name).sort()).toEqual(['a', 'b', 'c', 'd']);
+    expect(two.edges).toHaveLength(4);
   });
 
   it('keeps periods as calendar dates', async () => {

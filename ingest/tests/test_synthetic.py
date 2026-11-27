@@ -67,7 +67,8 @@ def test_generate_is_reconciled_and_idempotent():
         obs = [
             replace(
                 o,
-                subject_id=o.subject_id.replace(":gallium", f":{base}"),
+                # XT: a pretend country, so test rows never appear in Germany's views
+                subject_id=o.subject_id.replace(":gallium", f":{base}").replace(":DE:", ":XT:"),
                 material_id=base,
             )
             for o in comext.to_observations(flows, PUBLISHED)
@@ -79,8 +80,8 @@ def test_generate_is_reconciled_and_idempotent():
         )
         append_all(conn, [*obs, coverage])
 
-        synthetic.generate(conn, base=base, country="DE", tag=f"{tag}-")
-        synthetic.generate(conn, base=base, country="DE", tag=f"{tag}-")
+        synthetic.generate(conn, base=base, country="XT", tag=f"{tag}-")
+        synthetic.generate(conn, base=base, country="XT", tag=f"{tag}-")
 
         def one(sql: str, *args: object) -> float:
             row = conn.execute(sql, args).fetchone()
@@ -89,11 +90,11 @@ def test_generate_is_reconciled_and_idempotent():
 
         imports = one(
             "SELECT sum(p50) FROM observation WHERE field='volume' AND subject_id LIKE %s",
-            f"market:%:{base}->market:DE:{base}",
+            f"market:%:{base}->market:XT:{base}",
         )
         draws = one(
             "SELECT sum(p50) FROM observation WHERE field='volume' AND subject_id LIKE %s",
-            f"market:DE:{base}->site:{tag}-%",
+            f"market:XT:{base}->site:{tag}-%",
         )
         generated = one(
             "SELECT count(*) FROM observation WHERE source_id=%s AND subject_id LIKE %s",
