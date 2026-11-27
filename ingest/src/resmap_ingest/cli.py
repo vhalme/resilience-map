@@ -18,8 +18,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="resmap-ingest")
     sub = parser.add_subparsers(dest="command", required=True)
     c = sub.add_parser("comext", help="EU gallium imports from Eurostat Comext")
-    c.add_argument("--from", dest="start", required=True, help="first month, YYYYMM")
-    c.add_argument("--to", dest="end", required=True, help="last month, YYYYMM")
+    span = c.add_mutually_exclusive_group(required=True)
+    span.add_argument("--from", dest="start", help="first month, YYYYMM (with --to)")
+    span.add_argument(
+        "--latest",
+        type=int,
+        help="the newest N published months: the monthly run, which records new vintages",
+    )
+    c.add_argument("--to", dest="end", help="last month, YYYYMM (with --from)")
     c.add_argument("--cache", type=Path, default=Path("data/raw/comext"))
     c.add_argument(
         "--keep-archives",
@@ -55,7 +61,13 @@ def main(argv: list[str] | None = None) -> int:
         conn.commit()
         listing = comext.published_dates()
         missing: list[str] = []
-        for month in comext.months(args.start, args.end):
+        if args.latest:
+            wanted = sorted(m for m in listing if not m.endswith("52"))[-args.latest :]
+        elif args.start and args.end:
+            wanted = comext.months(args.start, args.end)
+        else:
+            parser.error("--from needs --to")
+        for month in wanted:
             published = listing.get(month)
             if published is None:
                 print(f"{month}: not in the Eurostat listing", file=sys.stderr)

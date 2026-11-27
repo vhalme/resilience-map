@@ -42,7 +42,8 @@ protocol and test vectors are fixed.
 - [x] Synthetic site layer for Germany (C1a), reconciled with real imports (60% placed)
 - [x] Supply-network screen with evidence panel: active edges only, layout by material
       stage, balances only for markets fully in view, flows' observations and vintages
-- [ ] Monthly Comext run (true vintages accumulate only from now on, ADR 0015)
+- [x] Monthly Comext run as one command (`pnpm ingest:monthly`, `--latest 12`); scheduled
+      as a Kubernetes CronJob in Phase 7, since it needs a persistent database
 
 ## Phase 2 - C2 shock, C3 substitution
 
@@ -81,7 +82,8 @@ protocol and test vectors are fixed.
 
 ## Phase 7 - Deployment (Kubernetes, Terraform, CD)
 
-- [ ] Helm chart for all services incl. Keycloak and observability
+- [ ] Helm chart for all services incl. Keycloak and observability; a monthly CronJob for
+      `pnpm ingest:monthly`
 - [ ] Terraform `envs/kind`: local cluster + Helm releases; step-by-step README (first
       Terraform)
 - [ ] Optional Terraform `envs/exoscale` (SKS, at-vie-1): cluster, managed Postgres,
