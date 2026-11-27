@@ -51,7 +51,8 @@ protocol and test vectors are fixed.
       acceptance criterion
 - [x] Scenario runs from the stored network (12-month mean baselines, unattributed buyers
       as pseudo-sites, low/high stock bounds), stored and reproducible (tested)
-- [ ] Decide: re-exports within the EU (see log 2026-11-27)
+- [x] Re-exports within the EU: option B, one-step tracing by each member's own imports
+      (default on; direct-only for comparison)
 - [ ] Substitution (C3): potential supply, ramp-up, qualification, allocation; tests
 - [ ] Scenario screen: flow by step, Time to Survive / Recover, gap curve, timeline
 
@@ -131,3 +132,5 @@ protocol and test vectors are fixed.
   Germany's largest gallium supplier was Slovakia (208 kg/week, likely re-exported Chinese
   metal), ahead of China (149). Cutting only direct Chinese imports understates the shock;
   decision needed on how to treat re-exports within the EU.
+- 2026-11-27: re-export tracing (option B): Germany's exposure to a China stop rises from 31%
+  to 44% of its gallium supply; synthetic plants run short from week 9 instead of 13.

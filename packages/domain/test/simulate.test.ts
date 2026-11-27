@@ -29,7 +29,7 @@ function base(over: Partial<SimInput> = {}): SimInput {
   };
 }
 
-const stopChina = { inflowIds: ['cn'], remaining: 0, fromWeek: 0, weeks: null };
+const stopChina = { inflows: [{ id: 'cn', share: 1 }], remaining: 0, fromWeek: 0, weeks: null };
 const totalShort = (r: ReturnType<typeof simulate>, week: number) =>
   Object.values(r.weeks[week]!.sites).reduce((a, s) => a + s.short, 0);
 
@@ -49,7 +49,15 @@ describe('simulate (SPEC C2 acceptance)', () => {
 
   it('N weeks of stock delay a site’s gap by exactly N weeks', () => {
     // Cut all gallium supply; "others" (40/wk) holds exactly n weeks of stock.
-    const cutAll = { inflowIds: ['cn', 'jp'], remaining: 0, fromWeek: 0, weeks: null };
+    const cutAll = {
+      inflows: [
+        { id: 'cn', share: 1 },
+        { id: 'jp', share: 1 },
+      ],
+      remaining: 0,
+      fromWeek: 0,
+      weeks: null,
+    };
     for (const n of [1, 3, 5]) {
       const sites = base().sites.map((s) => (s.id === 'others' ? { ...s, stock: 40 * n } : s));
       const r = simulate(base({ sites, shock: cutAll }));
@@ -86,6 +94,19 @@ describe('simulate (SPEC C2 acceptance)', () => {
     for (const wk of r.weeks)
       for (const [id, s] of Object.entries(wk.sites))
         expect(s.used + s.short).toBeCloseTo(demand[id]!);
+  });
+
+  it('a re-exported inflow loses only its share from the origin', () => {
+    // Japan's 40/wk is half Chinese metal: stopping China removes 60 + 20 = 80 of 100
+    const shock = {
+      ...stopChina,
+      inflows: [
+        { id: 'cn', share: 1 },
+        { id: 'jp', share: 0.5 },
+      ],
+    };
+    const r = simulate(base({ shock }));
+    expect(r.weeks[0]!.markets.ga!.supply).toBeCloseTo(20);
   });
 
   it('a shock that ends lets supply recover', () => {

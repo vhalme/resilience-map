@@ -50,9 +50,13 @@ export interface SimInflow {
 }
 
 export interface Shock {
-  /** inflows affected */
-  inflowIds: readonly string[];
-  /** share that still arrives while the shock lasts: 0 = stopped */
+  /**
+   * Inflows affected, each with the share of it that comes from the shocked origin: 1 for
+   * direct imports from the origin, less for re-exports (e.g. a member state passing on
+   * part of what it bought from the origin).
+   */
+  inflows: readonly { id: string; share: number }[];
+  /** share of the origin's supply that still arrives while the shock lasts: 0 = stopped */
   remaining: number;
   fromWeek: number;
   /** null: lasts to the horizon */
@@ -96,12 +100,17 @@ export interface SimResult {
 
 const SHORT_THRESHOLD = 0.01;
 
+/** Share of an inflow that still arrives: the part from the origin shrinks to `remaining`. */
+export function arriving(shareFromOrigin: number, remaining: number): number {
+  return 1 - shareFromOrigin * (1 - remaining);
+}
+
 export function simulate(input: SimInput): SimResult {
   validate(input);
   const markets = [...input.markets].sort((a, b) => a.stage - b.stage || a.id.localeCompare(b.id));
   const siteStock = new Map(input.sites.map((s) => [s.id, s.stock]));
   const marketStock = new Map(input.markets.map((m) => [m.id, m.stock ?? 0]));
-  const shocked = new Set(input.shock?.inflowIds ?? []);
+  const exposed = new Map((input.shock?.inflows ?? []).map((f) => [f.id, f.share]));
   const weeks: SimWeek[] = [];
 
   for (let week = 0; week < input.horizon; week++) {
@@ -117,7 +126,8 @@ export function simulate(input: SimInput): SimResult {
       const inflow = input.inflows
         .filter((f) => f.to === m.id)
         .reduce(
-          (a, f) => a + f.weekly * (active && shocked.has(f.id) ? input.shock!.remaining : 1),
+          (a, f) =>
+            a + f.weekly * (active ? arriving(exposed.get(f.id) ?? 0, input.shock!.remaining) : 1),
           0,
         );
       const supply = inflow + (outputs.get(m.id) ?? 0) + marketStock.get(m.id)!;
@@ -200,5 +210,8 @@ function validate(input: SimInput): void {
   }
   if (input.shock && (input.shock.remaining < 0 || input.shock.remaining > 1)) {
     throw new Error('shock.remaining must be within 0..1');
+  }
+  for (const f of input.shock?.inflows ?? []) {
+    if (f.share < 0 || f.share > 1) throw new Error(`inflow ${f.id}: share must be within 0..1`);
   }
 }

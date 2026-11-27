@@ -94,11 +94,25 @@ const obs = (subject: string, month: string): Observation => ({
   created_at: new Date('2026-11-27T00:00:00Z'),
 });
 
+// All trade in the baseline months, for tracing re-exports.
+const tradeObs = (subject: string, kg: number, month: string): Observation => ({
+  ...obs('market:CN:gallium->market:DE:gallium', month),
+  id: `${subject}${month}`,
+  subject_id: subject,
+  p10: kg,
+  p50: kg,
+  p90: kg,
+});
+const trade = months.flatMap((m) => [
+  tradeObs('market:CN:gallium->market:DE:gallium', 300, m),
+  tradeObs('market:JP:gallium->market:DE:gallium', 100, m),
+]);
+
 const stored = new Map<string, ScenarioRun>();
 const reader: ObservationReader = {
   latest: () => Promise.resolve(undefined),
   sourceName: (id) => Promise.resolve(id),
-  tradeFlows: () => Promise.resolve([]),
+  tradeFlows: () => Promise.resolve(trade),
   parseTradeEdge,
   coveredMonths: () => Promise.resolve(new Set<string>()),
   neighbourhood: () => Promise.resolve({ nodes: [], edges: [] }),
@@ -184,6 +198,20 @@ describe('POST /api/scenarios', () => {
       payload: request,
     });
     expect(res.statusCode).toBe(422);
+  });
+});
+
+describe('re-exports (decision 2026-11-27, option B)', () => {
+  it('reports each inflow’s traced share; a non-EU supplier is its own source', async () => {
+    const { body } = await post(request);
+    const cn = body.inflows.find((f) => f.origin === 'CN')!;
+    expect([cn.originShare.p50, cn.shareMethod, cn.originShare.basis]).toEqual([
+      1,
+      'direct',
+      'reported',
+    ]);
+    expect(body.inflows.find((f) => f.origin === 'JP')!.shareMethod).toBe('none');
+    expect(body.assumptions.reexports).toBe('adjust');
   });
 });
 

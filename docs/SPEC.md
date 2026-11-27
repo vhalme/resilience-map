@@ -124,6 +124,16 @@ Model, week by week over a horizon (default 26 weeks):
   runs, not true P10-P90**, and are labelled as such; Monte Carlo sampling over the inputs'
   ranges would turn them into quantiles (§7).
 
+**Re-exports within the EU** (decision 2026-11-27, option B; default on, `reexports:
+adjust`): a member state supplying the focus country passes on part of what it imported.
+The share of its flow affected by the shock = its own imports from the shocked origin / its
+imports from everyone, over the baseline months, labelled `inferred`. One step only (its
+own re-imports from other members are not traced further). A member with no recorded
+imports gets the EU-wide share of imports from outside the EU (labelled fallback): assuming
+zero would understate, the costlier error. Non-EU suppliers count as their own source.
+`direct_only` turns this off for comparison. First real run: Germany's exposure to China
+rises from 31% to 44% (Slovakia, the largest supplier, imported 29% from China).
+
 Output:
 - per site and week: received, used, shortfall, stock left;
 - per site: **Time to Survive** (weeks until its shortfall starts) and **Time to Recover**

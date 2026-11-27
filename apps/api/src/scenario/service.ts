@@ -1,6 +1,8 @@
 import type { CountryNode, GraphEdge, GraphNode, Observation } from '@resmap/db';
 import {
   materialStages,
+  originShares,
+  type TracedShare,
   simulateWithBounds,
   spread,
   type BoundsRun,
@@ -30,9 +32,18 @@ export interface ScenarioData {
   months: string[];
   /** volume observations for the graph's edges in those months */
   volumes: Observation[];
+  /** all trade between markets in those months, for tracing re-exports */
+  trade: Observation[];
 }
 
 export interface ScenarioSource {
+  tradeFlows(q: {
+    material: string;
+    field: 'volume' | 'trade_value';
+    fromMonth: string;
+    toMonth: string;
+    asOf?: Date;
+  }): Promise<Observation[]>;
   countryGraph(country: string): Promise<ScenarioData['graph']>;
   materialLinks(): Promise<{ from: string; to: string }[]>;
   latestCoveredMonths(q: {
@@ -72,7 +83,14 @@ export async function loadScenarioData(
     toMonth: months.at(-1)!,
     asOf,
   });
-  return { graph, links, months, volumes };
+  const trade = await src.tradeFlows({
+    material: req.material,
+    field: 'volume',
+    fromMonth: months[0]!,
+    toMonth: months.at(-1)!,
+    asOf,
+  });
+  return { graph, links, months, volumes, trade };
 }
 
 interface Built {
@@ -83,6 +101,7 @@ interface Built {
   >;
   marketMaterial: Map<string, string>;
   inflowOrigin: Map<string, string>;
+  originShare: Map<string, TracedShare>;
   /** weekly baseline per edge, kg */
   weekly: Map<string, number>;
   syntheticEdges: Set<string>;
@@ -180,16 +199,30 @@ export function buildInput(data: ScenarioData, req: ScenarioRequestBody): Built 
     });
   }
 
-  const shocked = inflows
-    .filter((f) => inflowOrigin.get(f.id) === req.shock.origin)
-    .map((f) => f.id);
+  // Share of each supplier's flow traced to the shocked origin (re-exports, option B).
+  const totals = data.trade.map((o) => {
+    const [from, to] = o.subject_id.split('->');
+    return { origin: from!.split(':')[1]!, destination: to!.split(':')[1]!, kg: o.p50 };
+  });
+  const traced = originShares(totals, [...new Set(inflowOrigin.values())], req.shock.origin);
+  const none: TracedShare = { share: 0, method: 'none' };
+  const originShare = new Map(
+    inflows.map((f) => {
+      const exporter = inflowOrigin.get(f.id)!;
+      const direct = exporter === req.shock.origin;
+      return [f.id, req.reexports === 'adjust' || direct ? traced.get(exporter)! : none];
+    }),
+  );
+  const exposed = inflows
+    .map((f) => ({ id: f.id, share: originShare.get(f.id)!.share }))
+    .filter((f) => f.share > 0);
   return {
     input: {
       markets: simMarkets,
       sites,
       inflows,
       shock: {
-        inflowIds: shocked,
+        inflows: exposed,
         remaining: req.shock.remaining,
         fromWeek: req.shock.fromWeek,
         weeks: req.shock.weeks,
@@ -200,6 +233,7 @@ export function buildInput(data: ScenarioData, req: ScenarioRequestBody): Built 
     names,
     marketMaterial,
     inflowOrigin,
+    originShare,
     weekly,
     syntheticEdges,
     confidence,
@@ -250,6 +284,14 @@ export function runScenario(
         : { start: addDays(start, 7 * week), end: addDays(start, 7 * week + 6), fromSource: true },
     receivedAt,
   });
+  const originShareQuantity = (inflowId: string): Quantity => {
+    const t = built.originShare.get(inflowId)!;
+    // A direct import is the origin by definition; a traced share is our inference.
+    return {
+      ...q([t.share, t.share, t.share], 'share', false, null),
+      basis: t.method === 'direct' ? 'reported' : 'inferred',
+    };
+  };
   const siteValue = (week: number, id: string, field: 'received' | 'used' | 'short' | 'stock') =>
     spread(
       runs.central.weeks[week]!.sites[id]![field],
@@ -343,6 +385,7 @@ export function runScenario(
       rule: req.rule,
       horizon: req.horizon,
       stockWeeks: req.stockWeeks,
+      reexports: req.reexports,
     },
     inflows: built.input.inflows.map((f) => {
       const w = built.weekly.get(f.id) ?? 0;
@@ -351,7 +394,9 @@ export function runScenario(
         origin: built.inflowOrigin.get(f.id)!,
         market: f.to,
         weekly: q([w, w, w], 'kg/week', false, null),
-        shocked: built.input.shock?.inflowIds.includes(f.id) ?? false,
+        shocked: (built.originShare.get(f.id)?.share ?? 0) > 0,
+        originShare: originShareQuantity(f.id),
+        shareMethod: built.originShare.get(f.id)!.method,
       };
     }),
     markets,

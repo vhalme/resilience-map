@@ -23,6 +23,11 @@ export const ScenarioRequest = z.object({
     weeks: plainNumber('shock duration in weeks').int().min(1).nullable().default(null),
   }),
   rule: z.enum(['pro_rata', 'priority']).default('pro_rata'),
+  /**
+   * adjust: a member state's supply is affected by the share of its own imports that came
+   * from the origin (one step); direct_only: only direct imports from the origin
+   */
+  reexports: z.enum(['adjust', 'direct_only']).default('adjust'),
   horizon: plainNumber('weeks to simulate').int().min(1).max(104).default(26),
   /** stock cover in weeks of demand, by sector id, plus "unattributed" */
   stockWeeks: z
@@ -74,6 +79,7 @@ export const ScenarioResponse = z.object({
     rule: z.enum(['pro_rata', 'priority']),
     horizon: plainNumber('weeks simulated'),
     stockWeeks: z.record(z.string(), plainNumber('stock cover in weeks')),
+    reexports: z.enum(['adjust', 'direct_only']),
   }),
   inflows: z.array(
     z.object({
@@ -82,6 +88,9 @@ export const ScenarioResponse = z.object({
       market: z.string(),
       weekly: QuantitySchema,
       shocked: z.boolean(),
+      /** share of this inflow traced to the shocked origin */
+      originShare: QuantitySchema,
+      shareMethod: z.enum(['direct', 'traced', 'fallback', 'none']),
     }),
   ),
   markets: z.array(

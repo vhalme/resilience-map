@@ -13,7 +13,7 @@ describe('simulateWithBounds', () => {
     markets: [{ id: 'ga', stage: 0 }],
     inflows: [{ id: 'cn', to: 'ga', weekly: 10 }],
     sites: [{ id: 's', drawsFrom: 'ga', demand: 10, stock: 40, priority: false }],
-    shock: { inflowIds: ['cn'], remaining: 0, fromWeek: 0, weeks: null },
+    shock: { inflows: [{ id: 'cn', share: 1 }], remaining: 0, fromWeek: 0, weeks: null },
     rule: 'pro_rata',
     horizon: 12,
   };
