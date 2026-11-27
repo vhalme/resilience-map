@@ -1,5 +1,5 @@
 import type { Observation } from '@resmap/db';
-import { FIXTURE_OBSERVATION } from '@resmap/db';
+import { FIXTURE_OBSERVATION, parseTradeEdge } from '@resmap/db';
 import { QuantitySchema } from '@resmap/shared';
 import { describe, expect, it } from 'vitest';
 import { buildApp, type ObservationReader } from '../src/app.ts';
@@ -31,6 +31,8 @@ const stored: Observation = {
 const reader: ObservationReader = {
   latest: (_k, _id, _f, asOf) => Promise.resolve(asOf >= stored.received_at ? stored : undefined),
   sourceName: () => Promise.resolve('Fixture generator (synthetic)'),
+  tradeFlows: () => Promise.resolve([]),
+  parseTradeEdge,
 };
 
 describe('GET /api/demo/value', () => {

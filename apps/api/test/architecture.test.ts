@@ -1,3 +1,4 @@
+import { parseTradeEdge } from '@resmap/db';
 import { findBareNumbers } from '@resmap/shared';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
@@ -9,6 +10,8 @@ import { routes } from '../src/contracts.ts';
 const noData: ObservationReader = {
   latest: () => Promise.resolve(undefined),
   sourceName: () => Promise.resolve(undefined),
+  tradeFlows: () => Promise.resolve([]),
+  parseTradeEdge,
 };
 
 const responses = routes.flatMap((r) =>

@@ -1,6 +1,4 @@
-import type { Observation } from '@resmap/db';
 import { FIXTURE_SUBJECT } from '@resmap/db';
-import type { Quantity } from '@resmap/shared';
 import Fastify, { type FastifyInstance, type RouteOptions } from 'fastify';
 import {
   serializerCompiler,
@@ -14,17 +12,11 @@ import {
   HealthResponse,
   routes,
 } from './contracts.ts';
+import { toQuantity } from './quantity.ts';
+import type { ObservationReader } from './reader.ts';
+import { registerMarketRoutes } from './routes/markets.ts';
 
-/** What the routes need from storage; the real one wraps @resmap/db, tests use a fake. */
-export interface ObservationReader {
-  latest(
-    subjectKind: Observation['subject_kind'],
-    subjectId: string,
-    field: string,
-    asOf: Date,
-  ): Promise<Observation | undefined>;
-  sourceName(sourceId: string): Promise<string | undefined>;
-}
+export type { ObservationReader } from './reader.ts';
 
 export function buildApp(reader: ObservationReader): FastifyInstance {
   const app = Fastify({
@@ -59,6 +51,8 @@ export function buildApp(reader: ObservationReader): FastifyInstance {
     },
   );
 
+  registerMarketRoutes(app, reader);
+
   return app;
 }
 
@@ -77,23 +71,4 @@ function enforceContract(route: RouteOptions): void {
     Object.keys(served).length === Object.keys(declared).length &&
     Object.entries(declared).every(([status, schema]) => served[status] === schema);
   if (!same) throw new Error(`route ${route.url} serves schemas other than its contract`);
-}
-
-/**
- * Phase 0 shortcut: a raw observation shown as a Quantity. Its source trust stands in for
- * confidence until C9 derives values through versioned rules.
- */
-export function toQuantity(o: Observation, sourceName: string): Quantity {
-  return {
-    p10: o.p10,
-    p50: o.p50,
-    p90: o.p90,
-    unit: o.unit,
-    confidence: o.trust,
-    basis: o.basis,
-    synthetic: o.synthetic,
-    source: { id: o.source_id, name: sourceName },
-    period: { start: o.period_start, end: o.period_end, fromSource: o.period_from_source },
-    receivedAt: o.received_at.toISOString(),
-  };
 }

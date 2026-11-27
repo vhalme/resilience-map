@@ -44,6 +44,9 @@ importers:
       '@resmap/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@resmap/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       '@resmap/shared':
         specifier: workspace:*
         version: link:../../packages/shared

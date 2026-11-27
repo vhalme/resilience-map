@@ -1,2 +1,4 @@
 export * from './provenance.ts';
 export * from './concentration.ts';
+export * from './countries.ts';
+export * from './imports.ts';

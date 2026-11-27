@@ -1,12 +1,33 @@
-import { createDb, latestObservation, requireEnv } from '@resmap/db';
+import {
+  createDb,
+  latestObservation,
+  latestTradeObservations,
+  parseTradeEdge,
+  requireEnv,
+} from '@resmap/db';
 import { buildApp } from './app.ts';
 
 const db = createDb(requireEnv('DATABASE_URL'));
 
+// Sources are few and rarely change; cache their names per process.
+const names = new Map<string, string | undefined>();
+async function sourceNames(id: string): Promise<string | undefined> {
+  if (!names.has(id)) {
+    const row = await db
+      .selectFrom('source')
+      .select('name')
+      .where('id', '=', id)
+      .executeTakeFirst();
+    names.set(id, row?.name);
+  }
+  return names.get(id);
+}
+
 const app = buildApp({
   latest: (kind, id, field, asOf) => latestObservation(db, kind, id, field, asOf),
-  sourceName: async (id) =>
-    (await db.selectFrom('source').select('name').where('id', '=', id).executeTakeFirst())?.name,
+  sourceName: (id) => sourceNames(id),
+  tradeFlows: (q) => latestTradeObservations(db, q),
+  parseTradeEdge,
 });
 
 app.addHook('onClose', () => db.destroy());

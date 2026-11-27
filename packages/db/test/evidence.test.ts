@@ -5,6 +5,8 @@ import {
   appendObservation,
   createDb,
   latestObservation,
+  latestTradeObservations,
+  parseTradeEdge,
   seedFixtures,
   type Database,
 } from '../src/index.ts';
@@ -118,6 +120,44 @@ describe.skipIf(!enabled)('evidence layer (Postgres)', () => {
     const inApril = await latestObservation(app, 'edge', sid, 'volume', new Date('2027-04-01'));
     expect(inJanuary?.p50).toBe(14);
     expect(inApril?.p50).toBe(16);
+  });
+
+  it('returns the latest vintage per trade edge and month, as of a date', async () => {
+    const material = `t${crypto.randomUUID().slice(0, 8)}`;
+    const edge = `market:CN:${material}->market:DE:${material}`;
+    const base = {
+      ...FIXTURE_OBSERVATION,
+      subjectId: edge,
+      materialId: material,
+      periodStart: '2026-09-01',
+      periodEnd: '2026-09-30',
+    };
+    await appendObservation(app, {
+      ...base,
+      p10: 14,
+      p50: 14,
+      p90: 14,
+      receivedAt: '2026-11-13T09:00:00Z',
+    });
+    await appendObservation(app, {
+      ...base,
+      p10: 16,
+      p50: 16,
+      p90: 16,
+      receivedAt: '2026-12-11T09:00:00Z',
+    });
+    const query = {
+      material,
+      field: 'volume' as const,
+      fromMonth: '2026-09-01',
+      toMonth: '2026-09-01',
+    };
+
+    const after = await latestTradeObservations(app, { ...query, asOf: new Date('2027-01-01') });
+    const before = await latestTradeObservations(app, { ...query, asOf: new Date('2026-12-01') });
+    expect(after.map((o) => o.p50)).toEqual([16]);
+    expect(before.map((o) => o.p50)).toEqual([14]);
+    expect(parseTradeEdge(after[0]!.subject_id)).toEqual({ origin: 'CN', destination: 'DE' });
   });
 
   it('keeps periods as calendar dates', async () => {
