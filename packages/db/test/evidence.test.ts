@@ -14,6 +14,10 @@ import {
 const ownerUrl = process.env.DATABASE_URL_OWNER;
 const appUrl = process.env.DATABASE_URL;
 const enabled = Boolean(ownerUrl && appUrl);
+if (!enabled && process.env.CI) {
+  // In CI a skipped database test would be a silent hole in the checks.
+  throw new Error('CI must run the db tests: set DATABASE_URL_OWNER and DATABASE_URL');
+}
 if (!enabled) console.warn('db tests skipped: DATABASE_URL_OWNER / DATABASE_URL not set');
 
 describe.skipIf(!enabled)('evidence layer (Postgres)', () => {
