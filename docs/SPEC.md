@@ -554,9 +554,11 @@ and material steps, not through space. Mockups: the "Resilience Map" design canv
    its market panel.
 2. **Scenario** (main screen): shock, assumptions (always visible at the top), sharing rule,
    substitutes on/off; and three linked views, one per question in the ad:
-   1. **Who depends:** flow by step (a Sankey diagram), origins -> markets -> sites -> next
-      step. Widths are gallium content, so the steps add up. Shortfall, synthetic and
-      unattributed parts drawn distinctly. Sites roll up into sectors until expanded.
+   1. **Who depends:** flow by step, origins -> markets -> sites -> next step, in gallium
+      content. **PoC (2026-11-27): lists of bars per step instead of a Sankey diagram**, so
+      every value stays readable text (supplied / short of demand, stock left), with no
+      colour-only encoding; the origins list strikes through only flows that stop entirely
+      and labels re-exports with the share they lose. A Sankey remains a later option.
    2. **When it hits, who recovers:** Time to Survive / Time to Recover bars per site or
       sector, grouped by step, with the qualification point marked.
    3. **How big:** the gap curve per step, observed past and scenario band, with and

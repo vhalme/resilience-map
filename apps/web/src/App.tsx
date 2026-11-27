@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import { NetworkView } from './network/NetworkView.tsx';
 import { Overview } from './overview/Overview.tsx';
+import { ScenarioView } from './scenario/ScenarioView.tsx';
 
-type Route = 'overview' | 'network';
+type Route = 'overview' | 'network' | 'scenario';
 
 function routeOf(hash: string): Route {
-  return hash.startsWith('#/network') ? 'network' : 'overview';
+  if (hash.startsWith('#/network')) return 'network';
+  if (hash.startsWith('#/scenario')) return 'scenario';
+  return 'overview';
 }
 
 export function App() {
@@ -31,10 +34,21 @@ export function App() {
           <a href="#/network" aria-current={route === 'network' ? 'page' : undefined}>
             Supply network
           </a>
+          <a href="#/scenario" aria-current={route === 'scenario' ? 'page' : undefined}>
+            Scenario
+          </a>
         </nav>
       </header>
 
-      <main id="main">{route === 'network' ? <NetworkView /> : <Overview />}</main>
+      <main id="main">
+        {route === 'network' ? (
+          <NetworkView />
+        ) : route === 'scenario' ? (
+          <ScenarioView />
+        ) : (
+          <Overview />
+        )}
+      </main>
 
       <footer className="site-footer">
         <p>

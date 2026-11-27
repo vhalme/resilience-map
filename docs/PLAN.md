@@ -55,7 +55,10 @@ protocol and test vectors are fixed.
       (default on; direct-only for comparison)
 - [x] Substitution (C3): spare and idle capacity (USGS), share by existing customers or
       demand, ramp-up, qualification, Time to Recover, gap with/without; tests
-- [ ] Scenario screen: flow by step, Time to Survive / Recover, gap curve, timeline
+- [x] Scenario screen: assumptions as a form, run stored with its own address (reopens the
+      run), timeline with play, flow by step (bars), Time to Survive / Recover per site,
+      gap curve per material with band and without-substitutes line, assumptions and limits
+      listed; Playwright + axe
 
 ## Phase 3 - C5 identity, audit, monitoring
 
