@@ -1,0 +1,129 @@
+.card {
+  margin: 0;
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  max-width: 34rem;
+}
+
+/* Synthetic values look different everywhere: hatched edge plus a text label. */
+.synthetic {
+  border: 2px solid var(--synthetic);
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--surface) 0 10px,
+    var(--synthetic-tint) 10px 12px
+  );
+}
+
+.label {
+  font-weight: 600;
+  font-size: var(--text-md);
+}
+
+.syntheticTag {
+  display: inline-block;
+  margin: var(--space-2) 0 0;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  background: var(--synthetic-tint);
+  color: var(--synthetic-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+}
+
+.central {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.range,
+.meta {
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.meta {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+}
+
+.evidenceRow {
+  position: relative;
+  margin-top: var(--space-3);
+}
+
+.evidenceButton {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.evidenceButton:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Summary on hover or keyboard focus; the panel holds the full evidence. */
+.tooltip {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 1;
+  padding: var(--space-1) var(--space-2);
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+.evidenceButton:hover + .tooltip,
+.evidenceButton:focus-visible + .tooltip {
+  visibility: visible;
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.panel div {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: var(--space-2);
+}
+
+.panel dt {
+  color: var(--ink-muted);
+}
+
+.panel dd {
+  margin: 0;
+}

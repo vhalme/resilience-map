@@ -11,3 +11,5 @@ coverage/
 
 # private interview prep, not part of the work sample
 docs/notes/interview-*.md
+playwright-report/
+test-results/
