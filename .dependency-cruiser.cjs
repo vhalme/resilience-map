@@ -6,6 +6,13 @@
 module.exports = {
   forbidden: [
     {
+      name: 'no-unresolvable',
+      comment: 'An import that cannot be resolved is a missing dependency, not a pass.',
+      severity: 'error',
+      from: {},
+      to: { couldNotResolve: true },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       from: {},
@@ -32,7 +39,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^packages/domain/' },
       to: {
-        path: '^(packages/(db|crypto)/|apps/)|node_modules/(pg|kysely|fastify)/',
+        path: '^(packages/(db|crypto)/|apps/)|(^|node_modules/)(pg|kysely|fastify)(/|$)',
         dependencyTypesNot: ['type-only'],
       },
     },
@@ -53,14 +60,14 @@ module.exports = {
       name: 'only-db-talks-to-postgres',
       severity: 'error',
       from: { path: '^(apps|packages)/(?!db/)' },
-      to: { path: 'node_modules/(pg|kysely)/' },
+      to: { path: '(^|node_modules/)(pg|kysely)(/|$)' },
     },
     {
       name: 'only-crypto-implements-crypto',
       comment: 'Crypto primitives come from well-known libraries, used only in packages/crypto.',
       severity: 'error',
       from: { path: '^(apps|packages|services)/(?!crypto/)' },
-      to: { path: 'node_modules/(libsodium[^/]*|@noble/[^/]+)/' },
+      to: { path: '(^|node_modules/)(libsodium[^/]*|@noble/[^/]+)(/|$)' },
     },
   ],
   options: {
