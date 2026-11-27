@@ -1,6 +1,6 @@
 # ADR 0006: Python (DuckDB) for data ingest
 
-Date: 2026-11-08 · Status: proposed (Vova to accept)
+Date: 2026-11-08 · Status: accepted (2026-11-27)
 
 ## Context
 BACI ships as large yearly CSV files (all countries x HS6 products); Eurostat and USGS
@@ -9,8 +9,10 @@ and reshaping.
 
 ## Decision
 Ingest in Python with DuckDB (SQL directly over the CSV files) and pandas where needed,
-writing normalised rows with provenance into PostgreSQL. pytest for loaders, with small
-fixture files committed. Everything that serves users stays TypeScript.
+writing into PostgreSQL. Loaders write observations only through `append_observation()`
+(ADR 0008), so the append-only rule and the outbox hold for Python too. pytest for loaders,
+with small fixture files committed. Forecasting models and backtests (SPEC C10) live in the
+same Python project. Everything that serves users stays TypeScript.
 
 ## Consequences
 A second runtime in the repo, confined to `ingest/` with its own lockfile (uv). The ad asks
