@@ -1,0 +1,11 @@
+country,field,year,value_kg,estimated,note
+CN,production,2024,839000,false,"Source: Asian Metal Ltd. (USGS footnote 4)"
+JP,production,2024,3000,true,
+RU,production,2024,6000,true,
+CN,production,2025,900000,true,"Estimated from Asian Metal Ltd. (footnote 5)"
+JP,production,2025,3000,true,
+RU,production,2025,6000,true,
+CN,capacity,2025,1600000,true,"Estimated from Asian Metal Ltd. (footnote 5)"
+JP,capacity,2025,10000,true,
+RU,capacity,2025,10000,true,
+DE+HU+KZ+KR+UA,capacity,2025,100000,true,"Other countries with idle capacity, pooled (footnote 6)"

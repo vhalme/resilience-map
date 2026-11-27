@@ -1,4 +1,4 @@
-"""resmap-ingest comext --from 202301 --to 202609 [--cache DIR]"""
+"""resmap-ingest comext --from 202301 --to 202609 [--cache DIR] | resmap-ingest usgs"""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pathlib import Path
 
 import psycopg
 
-from . import comext
+from . import comext, usgs
 from .db import append_all, ensure_source
 
 
@@ -26,12 +26,20 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="keep downloaded archives (30-45 MB each); deleted after loading by default",
     )
+    sub.add_parser("usgs", help="World gallium production and capacity (USGS MCS 2026)")
     args = parser.parse_args(argv)
 
     url = os.environ.get("DATABASE_URL")
     if not url:
         print("DATABASE_URL is not set", file=sys.stderr)
         return 2
+
+    if args.command == "usgs":
+        with psycopg.connect(url) as conn:
+            ensure_source(conn, usgs.SOURCE)
+            n = append_all(conn, usgs.load())
+            print(f"usgs: {n} observations")
+        return 0
 
     with psycopg.connect(url) as conn:
         ensure_source(conn, comext.SOURCE)
