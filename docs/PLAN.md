@@ -39,7 +39,9 @@ protocol and test vectors are fixed.
       from outside the EU; coverage so "no data" is never shown as zero
 - [x] Overview screen (real data): monthly imports by origin since 2021, policy events,
       month detail with HHI and sources; keyboard, table view, axe clean
-- [ ] Graph screen (site neighbourhood) with evidence panel; synthetic site layer
+- [x] Synthetic site layer for Germany (C1a), reconciled with real imports (60% placed)
+- [x] Supply-network screen with evidence panel: active edges only, layout by material
+      stage, balances only for markets fully in view, flows' observations and vintages
 - [ ] Monthly Comext run (true vintages accumulate only from now on, ADR 0015)
 
 ## Phase 2 - C2 shock, C3 substitution
