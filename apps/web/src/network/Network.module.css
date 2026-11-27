@@ -1,0 +1,259 @@
+.lede {
+  max-width: 52rem;
+  color: var(--ink-muted);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-4);
+  margin: var(--space-4) 0;
+}
+
+.controls select {
+  min-height: 44px;
+  font: inherit;
+  padding: 0 var(--space-2);
+}
+
+.segmented {
+  display: flex;
+  gap: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-1) var(--space-3);
+  margin: 0;
+}
+
+.segmented legend {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+  padding: 0 var(--space-1);
+}
+
+.segmented label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 36px;
+}
+
+.layout {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.scroller {
+  min-width: 0;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.canvas {
+  position: relative;
+}
+
+.links {
+  position: absolute;
+  inset: 0;
+}
+
+.linkReal {
+  stroke: #7d8a97;
+  stroke-opacity: 0.55;
+}
+
+.linkSynthetic {
+  stroke: #6b5ca5;
+  stroke-opacity: 0.45;
+}
+
+.linkSelected {
+  stroke: var(--accent);
+  stroke-opacity: 0.9;
+}
+
+.node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 10px;
+  box-sizing: border-box;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.node:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.market {
+  border: 2px solid var(--accent);
+}
+
+.site {
+  border: 1px solid var(--border);
+}
+
+.synthetic {
+  border: 1.5px dashed var(--synthetic);
+  background: repeating-linear-gradient(135deg, #fff 0 8px, var(--synthetic-tint) 8px 10px);
+}
+
+.nodeSelected {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+
+.nodeName {
+  font-weight: 600;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.nodeMeta {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panel {
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.panel h3 {
+  margin-top: 0;
+}
+
+.panel h4 {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-md);
+}
+
+.panelMeta {
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
+
+.synTag {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background: var(--synthetic-tint);
+  color: var(--synthetic-ink);
+  font-weight: 600;
+}
+
+.balance {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-3);
+}
+
+.flowList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.flowButton {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vintages {
+  margin-top: var(--space-3);
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.vintages caption {
+  text-align: left;
+  font-weight: 600;
+  padding: var(--space-1) 0;
+}
+
+.vintages th,
+.vintages td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid #eef1f4;
+  text-align: left;
+}
+
+.vintages .num {
+  text-align: right;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  list-style: none;
+  padding: 0;
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.legend i {
+  display: inline-block;
+  width: 22px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.swMarket {
+  border: 2px solid var(--accent);
+  box-sizing: border-box;
+}
+
+.swSite {
+  border: 1.5px dashed var(--synthetic);
+  background: repeating-linear-gradient(135deg, #fff 0 4px, var(--synthetic-tint) 4px 6px);
+  box-sizing: border-box;
+}
+
+.swReal {
+  height: 4px !important;
+  background: #7d8a97;
+}
+
+.swSyn {
+  height: 4px !important;
+  background: #6b5ca5;
+}

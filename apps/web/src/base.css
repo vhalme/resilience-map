@@ -91,3 +91,30 @@ main {
   color: var(--danger);
   font-weight: 600;
 }
+
+.site-nav {
+  display: flex;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.site-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius);
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.site-nav a[aria-current='page'] {
+  background: #eef4fc;
+  color: var(--ink);
+}
+
+.site-nav a:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
