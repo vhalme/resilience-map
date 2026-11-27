@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+docs/
+.claude/
+CLAUDE.md
+README.md
+**/dist/
+**/playwright-report/
+**/test-results/

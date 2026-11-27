@@ -1,0 +1,33 @@
+{
+  "name": "resilience-map",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.24.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "pnpm format && pnpm lint && pnpm typecheck && pnpm arch && pnpm test",
+    "format": "prettier --check .",
+    "format:fix": "prettier --write .",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r --parallel typecheck",
+    "arch": "depcruise apps packages --config .dependency-cruiser.cjs",
+    "test": "vitest run",
+    "e2e": "pnpm --filter @resmap/web e2e",
+    "db:migrate": "pnpm --filter @resmap/db migrate",
+    "seed": "pnpm --filter @resmap/db seed"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.11",
+    "dependency-cruiser": "18.9.0",
+    "eslint": "10.15.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.14.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}

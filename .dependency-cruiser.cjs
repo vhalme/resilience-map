@@ -1,0 +1,77 @@
+/**
+ * Module boundaries (ARCHITECTURE.md "Checks"). Rules for packages that don't exist yet
+ * (domain, crypto) are already in place, so they hold from the first file.
+ * @type {import('dependency-cruiser').IConfiguration}
+ */
+module.exports = {
+  forbidden: [
+    {
+      name: 'no-circular',
+      severity: 'error',
+      from: {},
+      to: { circular: true },
+    },
+    {
+      name: 'packages-never-import-apps',
+      comment: 'Libraries must not depend on applications.',
+      severity: 'error',
+      from: { path: '^packages/' },
+      to: { path: '^apps/' },
+    },
+    {
+      name: 'shared-is-a-leaf',
+      comment: 'packages/shared holds contracts and types; it depends on no other workspace code.',
+      severity: 'error',
+      from: { path: '^packages/shared/' },
+      to: { path: '^(apps|packages/(?!shared/))' },
+    },
+    {
+      name: 'domain-is-pure',
+      comment:
+        'packages/domain is pure functions: no database, HTTP, filesystem or network (ADR 0004).',
+      severity: 'error',
+      from: { path: '^packages/domain/' },
+      to: {
+        path: '^(packages/(db|crypto)/|apps/)|node_modules/(pg|kysely|fastify)/',
+        dependencyTypesNot: ['type-only'],
+      },
+    },
+    {
+      name: 'domain-no-io-builtins',
+      severity: 'error',
+      from: { path: '^packages/domain/' },
+      to: { dependencyTypes: ['core'], path: '^(fs|net|http|https|child_process|node:)' },
+    },
+    {
+      name: 'web-only-via-api',
+      comment: 'The web app talks to the API over HTTP; it never imports server code.',
+      severity: 'error',
+      from: { path: '^apps/web/' },
+      to: { path: '^(packages/(db|domain|crypto)/|apps/(?!web/))' },
+    },
+    {
+      name: 'only-db-talks-to-postgres',
+      severity: 'error',
+      from: { path: '^(apps|packages)/(?!db/)' },
+      to: { path: 'node_modules/(pg|kysely)/' },
+    },
+    {
+      name: 'only-crypto-implements-crypto',
+      comment: 'Crypto primitives come from well-known libraries, used only in packages/crypto.',
+      severity: 'error',
+      from: { path: '^(apps|packages|services)/(?!crypto/)' },
+      to: { path: 'node_modules/(libsodium[^/]*|@noble/[^/]+)/' },
+    },
+  ],
+  options: {
+    doNotFollow: { path: 'node_modules' },
+    exclude: { path: '(^|/)(dist|coverage|playwright-report|test-results)/' },
+    tsPreCompilationDeps: true,
+    tsConfig: { fileName: 'tsconfig.base.json' },
+    enhancedResolveOptions: {
+      exportsFields: ['exports'],
+      conditionNames: ['import', 'require', 'node', 'default', 'types'],
+      extensions: ['.ts', '.tsx', '.js', '.cjs', '.mjs'],
+    },
+  },
+};
