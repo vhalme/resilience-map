@@ -32,10 +32,15 @@ protocol and test vectors are fixed.
       monthly, received date = Eurostat publication date; writes only through
       `append_observation()`; in `pnpm check` and CI
 - [x] Idempotent appends (migration 0002), so loaders can re-run
-- [ ] USGS production per origin market
+- [x] USGS production per origin market (transcribed from the public-domain PDF;
+      ScienceBase blocks automated clients)
 - [x] Domain: concentration (top share, HHI) with provenance; tests
-- [ ] Domain: import dependency by origin per market and month; API endpoints
-- [ ] Overview and Graph screens with evidence panel
+- [x] Domain + API: imports into a market by origin per month, as of a date; EU = imports
+      from outside the EU; coverage so "no data" is never shown as zero
+- [x] Overview screen (real data): monthly imports by origin since 2021, policy events,
+      month detail with HHI and sources; keyboard, table view, axe clean
+- [ ] Graph screen (site neighbourhood) with evidence panel; synthetic site layer
+- [ ] Monthly Comext run (true vintages accumulate only from now on, ADR 0015)
 
 ## Phase 2 - C2 shock, C3 substitution
 
