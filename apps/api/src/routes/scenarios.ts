@@ -11,8 +11,15 @@ export function registerScenarioRoutes(app: FastifyInstance, reader: Observation
 
   typed.post(
     '/api/scenarios',
-    { schema: { body: ScenarioRequest, response: { 201: ScenarioResponse, 422: ErrorResponse } } },
+    {
+      schema: {
+        body: ScenarioRequest,
+        response: { 201: ScenarioResponse, 403: ErrorResponse, 422: ErrorResponse },
+      },
+    },
     async (req, reply) => {
+      const tenant = req.principal?.tenant;
+      if (!tenant) return reply.code(403).send({ error: 'your account has no tenant' });
       const asOf = req.body.asOf ? new Date(req.body.asOf) : new Date();
       let data;
       try {
@@ -25,6 +32,8 @@ export function registerScenarioRoutes(app: FastifyInstance, reader: Observation
       const result = runScenario(data, req.body, { id: randomUUID(), asOf });
       await reader.insertScenarioRun({
         id: result.id,
+        tenant,
+        createdBy: req.principal!.userId,
         asOf,
         engineVersion: ENGINE_VERSION,
         assumptions: { ...req.body, asOf: asOf.toISOString() },
@@ -36,9 +45,16 @@ export function registerScenarioRoutes(app: FastifyInstance, reader: Observation
 
   typed.get(
     '/api/scenarios/:id',
-    { schema: { params: ScenarioParams, response: { 200: ScenarioResponse, 404: ErrorResponse } } },
+    {
+      schema: {
+        params: ScenarioParams,
+        response: { 200: ScenarioResponse, 403: ErrorResponse, 404: ErrorResponse },
+      },
+    },
     async (req, reply) => {
-      const run = await reader.getScenarioRun(req.params.id);
+      const tenant = req.principal?.tenant;
+      if (!tenant) return reply.code(403).send({ error: 'your account has no tenant' });
+      const run = await reader.getScenarioRun(req.params.id, tenant);
       if (!run) return reply.code(404).send({ error: 'no such scenario run' });
       return ScenarioResponse.parse(run.result);
     },

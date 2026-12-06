@@ -88,7 +88,7 @@ const app = buildApp(
     latestForMonths: (q) => latestForMonths(db, q),
     latestNodeValues: (q) => latestNodeValues(db, q),
     insertScenarioRun: (run) => insertScenarioRun(db, run),
-    getScenarioRun: (id) => getScenarioRun(db, id),
+    getScenarioRun: (id, tenant) => getScenarioRun(db, id, tenant),
   },
   auth,
 );

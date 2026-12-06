@@ -125,13 +125,13 @@ export const routes = [
     method: 'POST',
     url: '/api/scenarios',
     access: ANALYST,
-    response: { 201: ScenarioResponse, 422: ErrorResponse },
+    response: { 201: ScenarioResponse, 403: ErrorResponse, 422: ErrorResponse },
   },
   {
     method: 'GET',
     url: '/api/scenarios/:id',
     access: ANALYST,
-    response: { 200: ScenarioResponse, 404: ErrorResponse },
+    response: { 200: ScenarioResponse, 403: ErrorResponse, 404: ErrorResponse },
   },
   {
     method: 'GET',

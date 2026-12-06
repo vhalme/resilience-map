@@ -5,6 +5,7 @@ import * as m0002 from './migrations/0002-idempotent-append.ts';
 import * as m0003 from './migrations/0003-graph.ts';
 import * as m0004 from './migrations/0004-scenario-runs.ts';
 import * as m0005 from './migrations/0005-auth-sessions.ts';
+import * as m0006 from './migrations/0006-tenants.ts';
 
 // Listed explicitly (not read from disk) so the set of migrations is reviewable and typed.
 const migrations: Record<string, Migration> = {
@@ -13,6 +14,7 @@ const migrations: Record<string, Migration> = {
   '0003-graph': m0003,
   '0004-scenario-runs': m0004,
   '0005-auth-sessions': m0005,
+  '0006-tenants': m0006,
 };
 
 export async function migrateToLatest(db: Kysely<unknown>): Promise<string[]> {

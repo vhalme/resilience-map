@@ -7,3 +7,4 @@ export * from './trade.ts';
 export * from './graph.ts';
 export * from './scenarios.ts';
 export * from './sessions.ts';
+export * from './tenancy.ts';

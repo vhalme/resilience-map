@@ -3,7 +3,7 @@ import { parseTradeEdge } from '@resmap/db';
 import { ScenarioRequest, ScenarioResponse, type ScenarioResponseBody } from '@resmap/shared';
 import { describe, expect, it } from 'vitest';
 import type { ObservationReader } from '../src/app.ts';
-import { testApp } from './support/auth.ts';
+import { ANALYST_A, ANALYST_B, testApp } from './support/auth.ts';
 import { loadScenarioData, runScenario } from '../src/scenario/service.ts';
 
 process.env.NODE_ENV = 'test';
@@ -128,8 +128,9 @@ const reader: ObservationReader = {
   insertScenarioRun: (r) => {
     stored.set(r.id, {
       id: r.id,
+      tenant: r.tenant,
       created_at: new Date(),
-      created_by: null,
+      created_by: r.createdBy,
       as_of: r.asOf,
       engine_version: r.engineVersion,
       assumptions: r.assumptions,
@@ -137,7 +138,9 @@ const reader: ObservationReader = {
     });
     return Promise.resolve(r.id);
   },
-  getScenarioRun: (id) => Promise.resolve(stored.get(id)),
+  // Mirrors the database: another tenant's run looks like no run (RLS is tested in db/test)
+  getScenarioRun: (id, tenant) =>
+    Promise.resolve(stored.get(id)?.tenant === tenant ? stored.get(id) : undefined),
 };
 
 const request = {
@@ -284,6 +287,36 @@ describe('substitution (C3)', () => {
   it('can be switched off', async () => {
     const body = await run({ ...request, substitutes: false });
     expect(body.substitutes).toEqual([]);
+  });
+});
+
+describe('tenants (ADR 0017)', () => {
+  it('a run is stored for the caller’s tenant and user', async () => {
+    const { body } = await post(request);
+    expect(stored.get(body.id)).toMatchObject({
+      tenant: ANALYST_A.tenant,
+      created_by: ANALYST_A.userId,
+    });
+  });
+
+  it('another tenant gets 404 for the run, not 403', async () => {
+    const { body } = await post(request);
+    expect((await testApp(reader, ANALYST_B).inject(`/api/scenarios/${body.id}`)).statusCode).toBe(
+      404,
+    );
+    expect((await testApp(reader, ANALYST_A).inject(`/api/scenarios/${body.id}`)).statusCode).toBe(
+      200,
+    );
+  });
+
+  it('an analyst account without a tenant may not run or open scenarios', async () => {
+    const noTenant = { ...ANALYST_A, tenant: null };
+    const res = await testApp(reader, noTenant).inject({
+      method: 'POST',
+      url: '/api/scenarios',
+      payload: request,
+    });
+    expect(res.statusCode).toBe(403);
   });
 });
 

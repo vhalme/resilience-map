@@ -100,6 +100,7 @@ export interface EdgeTable {
 
 export interface ScenarioRunTable {
   id: ColumnType<string, string, never>;
+  tenant: ColumnType<string, string, never>;
   created_at: Generated<Date>;
   created_by: string | null;
   as_of: ColumnType<Date, string, never>;

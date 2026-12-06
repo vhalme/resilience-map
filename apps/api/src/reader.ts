@@ -31,12 +31,16 @@ export interface ObservationReader extends ScenarioSource {
   observationsOf(q: { subjectId: string; field: string; asOf?: Date }): Promise<Observation[]>;
   startNodes(country: string): Promise<GraphNode[]>;
   materialLinks(): Promise<{ from: string; to: string }[]>;
+  /** Stores a run for the caller's tenant (ADR 0017) */
   insertScenarioRun(run: {
     id: string;
+    tenant: string;
+    createdBy: string;
     asOf: Date;
     engineVersion: string;
     assumptions: unknown;
     result: unknown;
   }): Promise<string>;
-  getScenarioRun(id: string): Promise<ScenarioRun | undefined>;
+  /** The tenant's run, or nothing; another tenant's run looks like no run */
+  getScenarioRun(id: string, tenant: string): Promise<ScenarioRun | undefined>;
 }
