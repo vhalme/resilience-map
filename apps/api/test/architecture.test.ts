@@ -3,6 +3,7 @@ import { findBareNumbers } from '@resmap/shared';
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { buildApp, type ObservationReader } from '../src/app.ts';
+import { testAuth } from './support/auth.ts';
 import { routes } from '../src/contracts.ts';
 
 // Architecture checks for the API (ARCHITECTURE.md "Checks").
@@ -39,14 +40,14 @@ describe('API contracts', () => {
   });
 
   it('every contract is served', async () => {
-    const app = buildApp(noData);
+    const app = buildApp(noData, testAuth().deps);
     await app.ready();
     for (const r of routes) expect(app.hasRoute({ method: r.method, url: r.url })).toBe(true);
   });
 
   it('a route without a contract stops the app', async () => {
     // Same guard as buildApp, applied to a route that isn't in contracts.ts
-    const app = buildApp(noData);
+    const app = buildApp(noData, testAuth().deps);
     expect(() => app.get('/api/undeclared', () => ({ n: 1 }))).toThrow(/has no contract/);
     await app.close();
   });

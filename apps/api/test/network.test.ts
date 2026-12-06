@@ -2,7 +2,8 @@ import type { GraphEdge, GraphNode, Observation } from '@resmap/db';
 import { parseTradeEdge } from '@resmap/db';
 import { QuantitySchema } from '@resmap/shared';
 import { describe, expect, it } from 'vitest';
-import { buildApp, type ObservationReader } from '../src/app.ts';
+import type { ObservationReader } from '../src/app.ts';
+import { testApp } from './support/auth.ts';
 
 process.env.NODE_ENV = 'test';
 
@@ -86,7 +87,7 @@ const reader: ObservationReader = {
 
 describe('GET /api/network', () => {
   it('lays nodes out by step and attaches this month’s volumes', async () => {
-    const res = await buildApp(reader).inject(
+    const res = await testApp(reader).inject(
       '/api/network?node=site:demo-ww-a&steps=2&month=2026-09',
     );
     expect(res.statusCode).toBe(200);
@@ -104,7 +105,7 @@ describe('GET /api/network', () => {
   });
 
   it('gives no balance for a market on the edge of the view, where flows are cut off', async () => {
-    const res = await buildApp(reader).inject(
+    const res = await testApp(reader).inject(
       '/api/network?node=site:demo-ww-a&steps=1&month=2026-09',
     );
     const body = res.json<{ nodes: { id: string }[]; balances: unknown[] }>();
@@ -113,7 +114,7 @@ describe('GET /api/network', () => {
   });
 
   it('answers 404 for an unknown node and 400 for too many steps', async () => {
-    const app = buildApp(reader);
+    const app = testApp(reader);
     expect((await app.inject('/api/network?node=nope&month=2026-09')).statusCode).toBe(404);
     expect(
       (await app.inject('/api/network?node=site:demo-ww-a&steps=4&month=2026-09')).statusCode,
@@ -123,7 +124,7 @@ describe('GET /api/network', () => {
 
 describe('GET /api/evidence', () => {
   it('returns the observations behind a subject as Quantities', async () => {
-    const res = await buildApp(reader).inject(
+    const res = await testApp(reader).inject(
       '/api/evidence?subject=market:CN:gallium->market:DE:gallium',
     );
     const body = res.json<{ observations: { value: unknown }[] }>();

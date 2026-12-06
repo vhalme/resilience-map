@@ -6,3 +6,4 @@ export * from './fixtures.ts';
 export * from './trade.ts';
 export * from './graph.ts';
 export * from './scenarios.ts';
+export * from './sessions.ts';

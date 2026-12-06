@@ -108,6 +108,28 @@ export interface ScenarioRunTable {
   result: ColumnType<unknown, string, never>;
 }
 
+export interface AuthLoginTable {
+  id_hash: string;
+  state: string;
+  nonce: string;
+  code_verifier: string;
+  return_to: string;
+  expires_at: Date;
+}
+
+export interface AuthSessionTable {
+  id_hash: string;
+  user_id: string;
+  tenant: string | null;
+  principal: ColumnType<unknown, string, string>;
+  access_token: string;
+  refresh_token: string | null;
+  id_token: string | null;
+  access_expires_at: Date;
+  expires_at: Date;
+  created_at: Generated<Date>;
+}
+
 export interface Database {
   source: SourceTable;
   observation: ObservationTable;
@@ -120,4 +142,6 @@ export interface Database {
   site_material: SiteMaterialTable;
   edge: EdgeTable;
   scenario_run: ScenarioRunTable;
+  auth_login: AuthLoginTable;
+  auth_session: AuthSessionTable;
 }

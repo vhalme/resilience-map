@@ -2,7 +2,8 @@ import type { Observation, TradeQuery } from '@resmap/db';
 import { parseTradeEdge } from '@resmap/db';
 import { QuantitySchema } from '@resmap/shared';
 import { describe, expect, it } from 'vitest';
-import { buildApp, type ObservationReader } from '../src/app.ts';
+import type { ObservationReader } from '../src/app.ts';
+import { testApp } from './support/auth.ts';
 import { monthRange } from '../src/routes/markets.ts';
 
 process.env.NODE_ENV = 'test';
@@ -67,7 +68,7 @@ const reader: ObservationReader = {
 
 describe('GET /api/markets/:market/:material/imports', () => {
   it('returns imports by origin with shares and HHI, all as Quantities', async () => {
-    const res = await buildApp(reader).inject('/api/markets/DE/gallium/imports?month=2026-09');
+    const res = await testApp(reader).inject('/api/markets/DE/gallium/imports?month=2026-09');
     expect(res.statusCode).toBe(200);
     const body = res.json<{
       byOrigin: { origin: string; value: unknown; share: unknown }[];
@@ -83,12 +84,12 @@ describe('GET /api/markets/:market/:material/imports', () => {
   });
 
   it('answers 404 for a month with no imports', async () => {
-    const res = await buildApp(reader).inject('/api/markets/PL/gallium/imports?month=2026-09');
+    const res = await testApp(reader).inject('/api/markets/PL/gallium/imports?month=2026-09');
     expect(res.statusCode).toBe(404);
   });
 
   it('rejects an unknown material and a malformed month', async () => {
-    const app = buildApp(reader);
+    const app = testApp(reader);
     expect((await app.inject('/api/markets/DE/copper/imports?month=2026-09')).statusCode).toBe(400);
     expect((await app.inject('/api/markets/DE/gallium/imports?month=2026-13')).statusCode).toBe(
       400,
@@ -98,7 +99,7 @@ describe('GET /api/markets/:market/:material/imports', () => {
 
 describe('GET /api/markets/:market/:material/imports/series', () => {
   it('returns every month in the range, with null where nothing was imported', async () => {
-    const res = await buildApp(reader).inject(
+    const res = await testApp(reader).inject(
       '/api/markets/DE/gallium/imports/series?from=2026-07&to=2026-09',
     );
     const body = res.json<{ months: { month: string; total: unknown; covered: boolean }[] }>();

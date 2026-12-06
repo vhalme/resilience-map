@@ -16,8 +16,16 @@ import {
   latestTradeObservations,
   parseTradeEdge,
   requireEnv,
+  insertLogin,
+  takeLogin,
+  insertSession,
+  getSession,
+  updateSessionTokens,
+  deleteSession,
 } from '@resmap/db';
 import { buildApp } from './app.ts';
+import { keycloakOidc } from './auth/oidc.ts';
+import { createTokenVerifier, remoteKeys } from './auth/tokens.ts';
 
 const db = createDb(requireEnv('DATABASE_URL'));
 
@@ -35,24 +43,55 @@ async function sourceNames(id: string): Promise<string | undefined> {
   return names.get(id);
 }
 
-const app = buildApp({
-  latest: (kind, id, field, asOf) => latestObservation(db, kind, id, field, asOf),
-  sourceName: (id) => sourceNames(id),
-  tradeFlows: (q) => latestTradeObservations(db, q),
-  parseTradeEdge,
-  coveredMonths: (q) => coveredMonths(db, q),
-  neighbourhood: (start, steps) => neighbourhood(db, start, steps),
-  latestForMonth: (q) => latestForMonth(db, q),
-  observationsOf: (q) => observationsOf(db, q),
-  startNodes: (country) => startNodes(db, country),
-  materialLinks: () => materialLinks(db),
-  countryGraph: (country) => countryGraph(db, country),
-  latestCoveredMonths: (q) => latestCoveredMonths(db, q),
-  latestForMonths: (q) => latestForMonths(db, q),
-  latestNodeValues: (q) => latestNodeValues(db, q),
-  insertScenarioRun: (run) => insertScenarioRun(db, run),
-  getScenarioRun: (id) => getScenarioRun(db, id),
+// Identity (ADR 0016). OIDC_DISCOVERY_URL is the address the API itself uses to reach
+// Keycloak when that differs from the public issuer (Compose: http://keycloak:8080/...).
+const issuer = requireEnv('OIDC_ISSUER');
+const oidc = keycloakOidc({
+  issuer,
+  ...(process.env.OIDC_DISCOVERY_URL ? { discoveryUrl: process.env.OIDC_DISCOVERY_URL } : {}),
+  clientId: requireEnv('OIDC_CLIENT_ID'),
+  clientSecret: requireEnv('OIDC_CLIENT_SECRET'),
 });
+const auth = {
+  oidc,
+  verifier: createTokenVerifier({
+    issuer,
+    audience: process.env.OIDC_AUDIENCE ?? 'resmap-api',
+    keys: remoteKeys(() => oidc.jwksUri()),
+  }),
+  store: {
+    insertLogin: (l: Parameters<typeof insertLogin>[1]) => insertLogin(db, l),
+    takeLogin: (h: string) => takeLogin(db, h),
+    insertSession: (s: Parameters<typeof insertSession>[1]) => insertSession(db, s),
+    getSession: (h: string) => getSession(db, h),
+    updateSessionTokens: (h: string, t: Parameters<typeof updateSessionTokens>[2]) =>
+      updateSessionTokens(db, h, t),
+    deleteSession: (h: string) => deleteSession(db, h),
+  },
+  webOrigin: requireEnv('WEB_ORIGIN'),
+};
+
+const app = buildApp(
+  {
+    latest: (kind, id, field, asOf) => latestObservation(db, kind, id, field, asOf),
+    sourceName: (id) => sourceNames(id),
+    tradeFlows: (q) => latestTradeObservations(db, q),
+    parseTradeEdge,
+    coveredMonths: (q) => coveredMonths(db, q),
+    neighbourhood: (start, steps) => neighbourhood(db, start, steps),
+    latestForMonth: (q) => latestForMonth(db, q),
+    observationsOf: (q) => observationsOf(db, q),
+    startNodes: (country) => startNodes(db, country),
+    materialLinks: () => materialLinks(db),
+    countryGraph: (country) => countryGraph(db, country),
+    latestCoveredMonths: (q) => latestCoveredMonths(db, q),
+    latestForMonths: (q) => latestForMonths(db, q),
+    latestNodeValues: (q) => latestNodeValues(db, q),
+    insertScenarioRun: (run) => insertScenarioRun(db, run),
+    getScenarioRun: (id) => getScenarioRun(db, id),
+  },
+  auth,
+);
 
 app.addHook('onClose', () => db.destroy());
 

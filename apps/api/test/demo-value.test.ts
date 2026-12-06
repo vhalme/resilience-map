@@ -2,7 +2,8 @@ import type { Observation } from '@resmap/db';
 import { FIXTURE_OBSERVATION, parseTradeEdge } from '@resmap/db';
 import { QuantitySchema } from '@resmap/shared';
 import { describe, expect, it } from 'vitest';
-import { buildApp, type ObservationReader } from '../src/app.ts';
+import type { ObservationReader } from '../src/app.ts';
+import { testApp } from './support/auth.ts';
 
 process.env.NODE_ENV = 'test';
 
@@ -49,7 +50,7 @@ const reader: ObservationReader = {
 
 describe('GET /api/demo/value', () => {
   it('returns the value as a Quantity with provenance', async () => {
-    const res = await buildApp(reader).inject('/api/demo/value');
+    const res = await testApp(reader).inject('/api/demo/value');
     expect(res.statusCode).toBe(200);
     const body = res.json<{ value: unknown }>();
     const q = QuantitySchema.parse(body.value);
@@ -59,19 +60,19 @@ describe('GET /api/demo/value', () => {
   });
 
   it('answers 404 as of a date before anything was received', async () => {
-    const res = await buildApp(reader).inject('/api/demo/value?asOf=2026-11-01T00:00:00Z');
+    const res = await testApp(reader).inject('/api/demo/value?asOf=2026-11-01T00:00:00Z');
     expect(res.statusCode).toBe(404);
   });
 
   it('rejects an invalid as-of date', async () => {
-    const res = await buildApp(reader).inject('/api/demo/value?asOf=yesterday');
+    const res = await testApp(reader).inject('/api/demo/value?asOf=yesterday');
     expect(res.statusCode).toBe(400);
   });
 });
 
 describe('GET /api/health', () => {
   it('is ok', async () => {
-    const res = await buildApp(reader).inject('/api/health');
+    const res = await testApp(reader).inject('/api/health');
     expect(res.json()).toEqual({ status: 'ok' });
   });
 });

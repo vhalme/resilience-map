@@ -2,7 +2,8 @@ import type { CountryNode, GraphEdge, GraphNode, Observation, ScenarioRun } from
 import { parseTradeEdge } from '@resmap/db';
 import { ScenarioRequest, ScenarioResponse, type ScenarioResponseBody } from '@resmap/shared';
 import { describe, expect, it } from 'vitest';
-import { buildApp, type ObservationReader } from '../src/app.ts';
+import type { ObservationReader } from '../src/app.ts';
+import { testApp } from './support/auth.ts';
 import { loadScenarioData, runScenario } from '../src/scenario/service.ts';
 
 process.env.NODE_ENV = 'test';
@@ -147,7 +148,7 @@ const request = {
 };
 
 async function post(payload: Record<string, unknown>) {
-  const res = await buildApp(reader).inject({ method: 'POST', url: '/api/scenarios', payload });
+  const res = await testApp(reader).inject({ method: 'POST', url: '/api/scenarios', payload });
   // Parsing validates the response against the contract as well as typing it.
   const body: ScenarioResponseBody = ScenarioResponse.parse(res.json());
   return { status: res.statusCode, body };
@@ -193,7 +194,7 @@ describe('POST /api/scenarios', () => {
 
   it('answers 422 when no data is loaded', async () => {
     const empty = { ...reader, latestCoveredMonths: () => Promise.resolve([]) };
-    const res = await buildApp(empty).inject({
+    const res = await testApp(empty).inject({
       method: 'POST',
       url: '/api/scenarios',
       payload: request,
@@ -244,7 +245,7 @@ describe('substitution (C3)', () => {
       ]),
   };
   async function run(payload: Record<string, unknown>) {
-    const res = await buildApp(withCapacity).inject({
+    const res = await testApp(withCapacity).inject({
       method: 'POST',
       url: '/api/scenarios',
       payload,
@@ -298,7 +299,7 @@ describe('reproducibility (SPEC C2: reopening recomputes identical results)', ()
     });
     expect(JSON.parse(JSON.stringify(again))).toEqual(run.result);
 
-    const reopened = await buildApp(reader).inject(`/api/scenarios/${body.id}`);
+    const reopened = await testApp(reader).inject(`/api/scenarios/${body.id}`);
     expect(reopened.json()).toEqual(run.result);
   });
 });

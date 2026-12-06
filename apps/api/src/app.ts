@@ -12,6 +12,7 @@ import {
   HealthResponse,
   routes,
 } from './contracts.ts';
+import { registerAuth, type AuthDeps } from './auth/plugin.ts';
 import { toQuantity } from './quantity.ts';
 import type { ObservationReader } from './reader.ts';
 import { registerMarketRoutes } from './routes/markets.ts';
@@ -20,13 +21,14 @@ import { registerScenarioRoutes } from './routes/scenarios.ts';
 
 export type { ObservationReader } from './reader.ts';
 
-export function buildApp(reader: ObservationReader): FastifyInstance {
+export function buildApp(reader: ObservationReader, auth: AuthDeps): FastifyInstance {
   const app = Fastify({
     logger: process.env.NODE_ENV !== 'test',
   }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   app.addHook('onRoute', enforceContract);
+  registerAuth(app, auth);
 
   app.get('/api/health', { schema: { response: { 200: HealthResponse } } }, () => ({
     status: 'ok' as const,
