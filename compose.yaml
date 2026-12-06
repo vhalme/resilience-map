@@ -19,6 +19,34 @@ services:
       timeout: 3s
       retries: 30
 
+  # Identity (ADR 0016). Dev mode with its own embedded store: the realm, clients, roles and
+  # demo users are imported from git on first start. Helm (Phase 7) runs it on Postgres.
+  # KC_HOSTNAME is the address browsers and tokens use; with the dynamic back channel the API
+  # can still reach it as http://keycloak:8080.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ['start-dev', '--import-realm']
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin-local}
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: 'true'
+      KC_HEALTH_ENABLED: 'true'
+    volumes:
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
+    ports:
+      - '${KEYCLOAK_PORT:-8180}:8080'
+    healthcheck:
+      # The image has no curl; ask the management port with bash's /dev/tcp.
+      test:
+        [
+          'CMD-SHELL',
+          "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
   # One-shot: schema migrations as owner, then the API's login role
   migrate:
     build: { context: ., target: migrate }
@@ -34,10 +62,16 @@ services:
     environment:
       DATABASE_URL: postgres://${APP_DB_USER:-resmap_api}:${APP_DB_PASSWORD:-resmap_api_local}@postgres:5432/${POSTGRES_DB:-resmap}
       PORT: '3000'
+      OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-8180}/realms/resmap
+      OIDC_DISCOVERY_URL: http://keycloak:8080/realms/resmap
+      OIDC_CLIENT_ID: resmap-web
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-resmap-web-local-secret}
+      WEB_ORIGIN: http://localhost:${WEB_PORT:-8088}
     ports:
       - '${API_PORT:-3100}:3000'
     depends_on:
       migrate: { condition: service_completed_successfully }
+      keycloak: { condition: service_healthy }
     healthcheck:
       test:
         [
