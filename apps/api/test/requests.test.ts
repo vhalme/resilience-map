@@ -26,6 +26,7 @@ const keys: RequestKeys = {
     A: { hpke_pub: b64url(hpkeA.public), hpke_kid: kidOf(hpkeA.public) },
     B: { hpke_pub: b64url(hpkeB.public), hpke_kid: kidOf(hpkeB.public) },
   },
+  resultPubs: { A: new Uint8Array(32), B: new Uint8Array(32) },
 };
 
 function memoryStore(owners: string[]) {
@@ -41,12 +42,15 @@ function memoryStore(owners: string[]) {
         created_at: NOW,
         request: r.request,
         invitation: r.invitation,
+        aggregate: null,
       });
       audits.push(r.audit);
       return Promise.resolve();
     },
     get: (id, tenant) => Promise.resolve(rows.find((r) => r.id === id && r.tenant === tenant)),
     list: (tenant) => Promise.resolve(rows.filter((r) => r.tenant === tenant)),
+    openForAggregation: () => Promise.resolve([]),
+    recordResult: () => Promise.reject(new Error('not used here')),
   };
   return { store, rows, audits };
 }

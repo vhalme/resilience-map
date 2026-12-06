@@ -151,6 +151,26 @@ export interface DataRequestTable {
   invitation: ColumnType<unknown, string, never>;
 }
 
+export interface AggregationResultTable {
+  request_id: string;
+  party: 'A' | 'B';
+  tenant: string;
+  received_at: Generated<Date>;
+  result: ColumnType<unknown, string, never>;
+}
+
+export type AggregateStatus = 'ok' | 'suppressed' | 'inconsistent' | 'rejected' | 'invalid';
+
+export interface AggregateTable {
+  request_id: string;
+  tenant: string;
+  status: AggregateStatus;
+  value: string | null;
+  count: string | null;
+  reason: string | null;
+  combined_at: Generated<Date>;
+}
+
 export interface Database {
   source: SourceTable;
   observation: ObservationTable;
@@ -167,4 +187,6 @@ export interface Database {
   auth_session: AuthSessionTable;
   audit_log: AuditLogTable;
   data_request: DataRequestTable;
+  aggregation_result: AggregationResultTable;
+  aggregate: AggregateTable;
 }

@@ -6,10 +6,12 @@ import {
   ImportsSeriesResponse,
   LogoutResponse,
   MarketParams,
+  AggregationRequests,
   DataRequestList,
   DataRequestParams,
   DataRequestResponse,
   KeyDirectory,
+  ResultAccepted,
   QuantitySchema,
   EvidenceQuery,
   EvidenceResponse,
@@ -69,6 +71,8 @@ export const CallbackQuery = z.object({
 
 /** Reads and runs scenarios: analysts, and admins (who are analysts of their tenant too). */
 const ANALYST: Access = ['analyst', 'admin'];
+/** The aggregators' service accounts (ADR 0020 decision 1); no person has this role. */
+const AGGREGATOR: Access = ['aggregator'];
 
 /**
  * `access` says who may call each route (ADR 0016); the auth hook enforces it and the
@@ -163,6 +167,23 @@ export const routes = [
       200: DataRequestResponse,
       403: ErrorResponse,
       404: ErrorResponse,
+      503: ErrorResponse,
+    },
+  },
+  {
+    method: 'GET',
+    url: '/api/aggregation/requests',
+    access: AGGREGATOR,
+    response: { 200: AggregationRequests, 503: ErrorResponse },
+  },
+  {
+    method: 'POST',
+    url: '/api/aggregation/results',
+    access: AGGREGATOR,
+    response: {
+      202: ResultAccepted,
+      409: ErrorResponse,
+      422: ErrorResponse,
       503: ErrorResponse,
     },
   },

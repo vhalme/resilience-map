@@ -28,6 +28,8 @@ import {
   insertDataRequest,
   getDataRequest,
   listDataRequests,
+  openAggregationRequests,
+  recordAggregationResult,
 } from '@resmap/db';
 import { buildApp } from './app.ts';
 import { startAnchoring } from './audit/anchors.ts';
@@ -106,6 +108,8 @@ const app = buildApp(
       insert: (r) => insertDataRequest(db, r),
       get: (id, tenant) => getDataRequest(db, id, tenant),
       list: (tenant) => listDataRequests(db, tenant),
+      openForAggregation: () => openAggregationRequests(db),
+      recordResult: (r, rules) => recordAggregationResult(db, r, rules),
     },
     // Without keys (not generated yet) request routes answer 503; everything else works.
     keys: requestKeysFromEnv(process.env),

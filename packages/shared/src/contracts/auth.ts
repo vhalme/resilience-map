@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 /** Who is calling (SPEC C5). The API's /api/auth/me answers with this shape. */
 
-export const ROLES = ['analyst', 'admin', 'owner'] as const;
+/** `aggregator`: the service accounts of aggregators A and B (ADR 0020), never a person. */
+export const ROLES = ['analyst', 'admin', 'owner', 'aggregator'] as const;
 export type Role = (typeof ROLES)[number];
 
 export const Principal = z.object({

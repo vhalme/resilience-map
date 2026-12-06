@@ -21,6 +21,7 @@ import { registerMarketRoutes } from './routes/markets.ts';
 import { registerNetworkRoutes } from './routes/network.ts';
 import { registerScenarioRoutes } from './routes/scenarios.ts';
 import { registerRequestRoutes } from './routes/requests.ts';
+import { registerAggregationRoutes } from './routes/aggregation.ts';
 import type { RequestKeys } from './requests/keys.ts';
 import type { RequestStore } from './requests/store.ts';
 
@@ -90,6 +91,7 @@ export function buildApp(
   registerNetworkRoutes(app, reader);
   registerScenarioRoutes(app, reader);
   registerRequestRoutes(app, requests);
+  registerAggregationRoutes(app, requests);
 
   return app;
 }

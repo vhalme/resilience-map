@@ -14,6 +14,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { ErrorResponse } from '../contracts.ts';
 import type { RequestKeys } from '../requests/keys.ts';
 import type { RequestStore } from '../requests/store.ts';
+import { aggregateView } from './aggregation.ts';
 
 const HOUR = 3_600_000;
 const MAX_DAYS = 90;
@@ -34,6 +35,7 @@ export function registerRequestRoutes(
     invited: String(invited),
     created_by: row.created_by,
     created_at: row.created_at.toISOString(),
+    aggregate: aggregateView(row),
   });
   const invitedCount = (row: DataRequestRow) =>
     ((row.invitation as { owner_ids?: unknown[] }).owner_ids ?? []).length;
@@ -127,6 +129,7 @@ export function registerRequestRoutes(
         invited: String(owners.length),
         created_by: req.principal!.userId,
         created_at: t.toISOString(),
+        aggregate: null,
       });
     },
   );

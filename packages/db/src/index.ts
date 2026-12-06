@@ -10,3 +10,4 @@ export * from './sessions.ts';
 export * from './tenancy.ts';
 export * from './audit.ts';
 export * from './requests.ts';
+export * from './aggregation.ts';

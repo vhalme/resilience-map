@@ -95,11 +95,13 @@ request, pinned aggregator list), ADR 0007 accepted (Kotlin, Bouncy Castle).
 
 - [x] Docs: ADR 0020, ADR 0007 accepted, PROTOCOL.md (aggregator list, `K_AB`,
       enrolment, checks 5.1-5.4, HTTP interface)
-- [ ] `packages/crypto`: aggregator list checks, `K_AB` derivation, enrolment; vectors
+- [x] `packages/crypto`: aggregator list checks, `K_AB` derivation, enrolment; vectors
       regenerated with request negatives
-- [ ] API: `aggregator` role and service accounts; `GET /api/aggregation/requests`,
+- [x] API: `aggregator` role and service accounts; `GET /api/aggregation/requests`,
       `POST /api/aggregation/results`; combination with k suppression, stored and audited;
-      tests: no route returns individual answers
+      tests: no route returns individual answers. The combined total is a synthetic
+      Quantity on the request (`aggregate`); turning it into an observation on the node
+      group (SPEC C4) is still to do
 - [ ] aggregator-a (Node): own Postgres and network, polling, submissions, receipts,
       result after the deadline, shares deleted; passes the vectors
 - [ ] aggregator-b (Kotlin, Spring Boot, Gradle, Bouncy Castle): the same plus enrolment

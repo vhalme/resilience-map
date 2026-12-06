@@ -71,8 +71,8 @@ services:
       OTEL_SERVICE_NAME: resmap-api
       # Request signing (ADR 0005); generate local keys with `pnpm keys:dev`
       TENANT_SIGNING_KEYS: ${TENANT_SIGNING_KEYS:-}
-      AGGREGATOR_A_HPKE_PUB: ${AGGREGATOR_A_HPKE_PUB:-}
-      AGGREGATOR_B_HPKE_PUB: ${AGGREGATOR_B_HPKE_PUB:-}
+      # Public aggregator list (ADR 0020): whom requests name, whose results count
+      AGGREGATOR_LIST: ${AGGREGATOR_LIST:-}
     ports:
       - '${API_PORT:-3100}:3000'
     depends_on:

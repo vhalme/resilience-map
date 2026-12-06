@@ -36,6 +36,15 @@ export const OWNER: Principal = {
   roles: ['owner'],
 };
 
+/** Aggregator A's service account (client credentials, ADR 0020 decision 1) */
+export const AGGREGATOR_A: Principal = {
+  userId: 'service-account-aggregator-a',
+  name: 'service-account-aggregator-a',
+  tenant: null,
+  organisation: null,
+  roles: ['aggregator'],
+};
+
 /** A signed access token for a principal, shaped like Keycloak's. */
 export async function tokenFor(
   p: Principal,

@@ -1,11 +1,33 @@
-import { sql, type Kysely, type Selectable } from 'kysely';
+import { sql, type Kysely, type Selectable, type Transaction } from 'kysely';
 import { appendAudit } from './audit.ts';
-import type { Database, DataRequestTable } from './schema.ts';
+import type { AggregateTable, Database, DataRequestTable } from './schema.ts';
 import { withTenant } from './tenancy.ts';
 
 /** Data requests to owners (SPEC C4): storage, audited, per tenant. */
 
-export type DataRequestRow = Selectable<DataRequestTable>;
+export type DataRequestRow = Selectable<DataRequestTable> & {
+  /** The combination, once both aggregators have reported (PROTOCOL.md 6) */
+  aggregate: Selectable<AggregateTable> | null;
+};
+
+/** Attaches each request's aggregate, read in the same transaction. */
+async function withAggregates(
+  trx: Transaction<Database>,
+  rows: Selectable<DataRequestTable>[],
+): Promise<DataRequestRow[]> {
+  if (rows.length === 0) return [];
+  const aggregates = await trx
+    .selectFrom('aggregate')
+    .selectAll()
+    .where(
+      'request_id',
+      'in',
+      rows.map((r) => r.id),
+    )
+    .execute();
+  const byId = new Map(aggregates.map((a) => [a.request_id, a]));
+  return rows.map((r) => ({ ...r, aggregate: byId.get(r.id) ?? null }));
+}
 
 /**
  * Organisations in a target group `group:<country>:<material>[:<sector>]`: the companies
@@ -64,27 +86,31 @@ export async function getDataRequest(
   id: string,
   tenant: string,
 ): Promise<DataRequestRow | undefined> {
-  return withTenant(db, tenant, (trx) =>
-    trx
+  return withTenant(db, tenant, async (trx) => {
+    const row = await trx
       .selectFrom('data_request')
       .selectAll()
       .where('id', '=', id)
       .where('tenant', '=', tenant)
-      .executeTakeFirst(),
-  );
+      .executeTakeFirst();
+    return row ? (await withAggregates(trx, [row]))[0] : undefined;
+  });
 }
 
 export async function listDataRequests(
   db: Kysely<Database>,
   tenant: string,
 ): Promise<DataRequestRow[]> {
-  return withTenant(db, tenant, (trx) =>
-    trx
-      .selectFrom('data_request')
-      .selectAll()
-      .where('tenant', '=', tenant)
-      .orderBy('created_at', 'desc')
-      .limit(100)
-      .execute(),
+  return withTenant(db, tenant, async (trx) =>
+    withAggregates(
+      trx,
+      await trx
+        .selectFrom('data_request')
+        .selectAll()
+        .where('tenant', '=', tenant)
+        .orderBy('created_at', 'desc')
+        .limit(100)
+        .execute(),
+    ),
   );
 }

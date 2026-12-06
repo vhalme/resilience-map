@@ -222,7 +222,7 @@ ADR 0005.
   secret-shared data in the PoC.
 
 Acceptance:
-- [ ] No API route returns an individual answer (architecture test + endpoint tests).
+- [x] No API route returns an individual answer (architecture test + endpoint tests).
 - [ ] Aggregators store no plaintext values (test reads their storage).
 - [ ] Both aggregators pass the shared protocol test vectors.
 - [ ] k suppression and the A/B contributor-set check are tested, including mismatches.

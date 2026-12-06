@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { QuantitySchema } from '../quantity.ts';
 
 /**
  * Data requests to owners (SPEC C4, PROTOCOL.md 4). The signed request travels exactly as
@@ -54,12 +55,29 @@ export const CreateDataRequest = z.object({
 });
 export type CreateDataRequest = z.infer<typeof CreateDataRequest>;
 
+/**
+ * The API's combination of A's and B's results (PROTOCOL.md 6). `value` only when the
+ * status is `ok`; `count` is shown even when suppressed (the analyst learns how many
+ * answered, never who or what). Never an individual answer, never a party's sum.
+ */
+export const AggregateView = z.object({
+  status: z.enum(['ok', 'suppressed', 'inconsistent', 'rejected', 'invalid']),
+  value: QuantitySchema.nullable(),
+  /** The exact decimal behind `value` */
+  exact: z.string().nullable(),
+  count: Uint.nullable(),
+  reason: z.string().nullable(),
+  combined_at: z.string(),
+});
+
 export const DataRequestResponse = z.object({
   request: SignedRequest,
   /** How many organisations were invited, as a decimal string (who they are is not shown) */
   invited: Uint,
   created_by: z.string(),
   created_at: z.string(),
+  /** null until both aggregators have reported */
+  aggregate: AggregateView.nullable(),
 });
 
 export const DataRequestList = z.object({ requests: z.array(DataRequestResponse) });
@@ -72,4 +90,46 @@ export const KeyDirectory = z.object({
     z.object({ tenant: z.string(), organisation: z.string(), kid: z.string(), public: z.string() }),
   ),
   aggregators: z.object({ A: HpkeKey, B: HpkeKey }),
+});
+
+// ---- Aggregators <-> API (PROTOCOL.md 7, ADR 0020 decision 1) ---------------------------
+
+export const SignedInvitation = z.object({
+  type: z.literal('invitation'),
+  v: z.literal('1'),
+  request_id: z.uuid(),
+  owner_ids: z.array(z.string()),
+  kid: z.string(),
+  signature: z.string(),
+});
+
+export const Party = z.enum(['A', 'B']);
+
+export const AggregationRequests = z.object({
+  items: z.array(
+    z.object({
+      request: SignedRequest,
+      invitation: SignedInvitation,
+      /** Parties whose results the API already has */
+      received: z.array(Party),
+    }),
+  ),
+});
+
+export const SignedResult = z.object({
+  type: z.literal('result'),
+  v: z.literal('1'),
+  request_id: z.uuid(),
+  party: Party,
+  sum: Uint,
+  count: Uint,
+  owners_mac: z.string(),
+  computed_at: z.string(),
+  kid: z.string(),
+  signature: z.string(),
+});
+
+export const ResultAccepted = z.object({
+  /** `waiting` for the other party, or `combined` now that both are in */
+  status: z.enum(['waiting', 'combined']),
 });

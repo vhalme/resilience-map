@@ -21,6 +21,10 @@
       {
         "name": "owner",
         "description": "Answers data requests for their organisation (C4)"
+      },
+      {
+        "name": "aggregator",
+        "description": "Service accounts of aggregators A and B: collect requests, post results (ADR 0020)"
       }
     ]
   },
@@ -77,6 +81,56 @@
             "introspection.token.claim": "true"
           }
         },
+        {
+          "name": "audience resmap-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "resmap-api",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "aggregator-a",
+      "name": "Aggregator A (service account, ADR 0020)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "aggregator-a-local-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "audience resmap-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "resmap-api",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "aggregator-b",
+      "name": "Aggregator B (service account, ADR 0020)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "aggregator-b-local-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
         {
           "name": "audience resmap-api",
           "protocol": "openid-connect",
@@ -147,6 +201,18 @@
         }
       ],
       "realmRoles": ["default-roles-resmap", "analyst"]
+    },
+    {
+      "username": "service-account-aggregator-a",
+      "enabled": true,
+      "serviceAccountClientId": "aggregator-a",
+      "realmRoles": ["aggregator"]
+    },
+    {
+      "username": "service-account-aggregator-b",
+      "enabled": true,
+      "serviceAccountClientId": "aggregator-b",
+      "realmRoles": ["aggregator"]
     }
   ],
   "components": {
