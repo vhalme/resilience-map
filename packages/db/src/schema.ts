@@ -142,6 +142,15 @@ export interface AuditLogTable {
   hash: string;
 }
 
+export interface DataRequestTable {
+  id: string;
+  tenant: string;
+  created_by: string;
+  created_at: Generated<Date>;
+  request: ColumnType<unknown, string, never>;
+  invitation: ColumnType<unknown, string, never>;
+}
+
 export interface Database {
   source: SourceTable;
   observation: ObservationTable;
@@ -157,4 +166,5 @@ export interface Database {
   auth_login: AuthLoginTable;
   auth_session: AuthSessionTable;
   audit_log: AuditLogTable;
+  data_request: DataRequestTable;
 }

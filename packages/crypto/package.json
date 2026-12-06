@@ -8,7 +8,8 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "vectors": "tsx src/cli/vectors.ts"
+    "vectors": "tsx src/cli/vectors.ts",
+    "keys:dev": "tsx src/cli/dev-keys.ts"
   },
   "dependencies": {
     "@hpke/chacha20poly1305": "1.8.1",

@@ -27,12 +27,13 @@ const cookieFrom = (setCookie: string | string[] | undefined, name: string) => {
 const valueOf = (cookie: string | undefined) => cookie?.split(';')[0]!.split('=')[1] ?? '';
 
 describe('access declarations', () => {
-  it('only health and the login routes are public', () => {
+  it('only health, the login routes and the public key directory are public', () => {
     const open = routes.filter((r) => r.access === 'public').map((r) => `${r.method} ${r.url}`);
     expect(open.sort()).toEqual([
       'GET /api/auth/callback',
       'GET /api/auth/login',
       'GET /api/health',
+      'GET /api/keys', // owners and aggregators pin these public keys (PROTOCOL.md 3)
       'POST /api/auth/logout',
     ]);
   });

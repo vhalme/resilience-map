@@ -86,6 +86,9 @@ importers:
       '@opentelemetry/semantic-conventions':
         specifier: 1.45.0
         version: 1.45.0
+      '@resmap/crypto':
+        specifier: workspace:*
+        version: link:../../packages/crypto
       '@resmap/db':
         specifier: workspace:*
         version: link:../../packages/db

@@ -24,6 +24,7 @@
     "@opentelemetry/sdk-metrics": "3.1.2",
     "@opentelemetry/sdk-node": "0.302.0",
     "@opentelemetry/semantic-conventions": "1.45.0",
+    "@resmap/crypto": "workspace:*",
     "@resmap/db": "workspace:*",
     "@resmap/domain": "workspace:*",
     "@resmap/shared": "workspace:*",

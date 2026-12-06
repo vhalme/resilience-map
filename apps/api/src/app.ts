@@ -20,10 +20,20 @@ import type { ObservationReader } from './reader.ts';
 import { registerMarketRoutes } from './routes/markets.ts';
 import { registerNetworkRoutes } from './routes/network.ts';
 import { registerScenarioRoutes } from './routes/scenarios.ts';
+import { registerRequestRoutes } from './routes/requests.ts';
+import type { RequestKeys } from './requests/keys.ts';
+import type { RequestStore } from './requests/store.ts';
 
 export type { ObservationReader } from './reader.ts';
 
-export function buildApp(reader: ObservationReader, auth: AuthDeps): FastifyInstance {
+export function buildApp(
+  reader: ObservationReader,
+  auth: AuthDeps,
+  requests: { store: RequestStore | null; keys: RequestKeys | null; now?: () => Date } = {
+    store: null,
+    keys: null,
+  },
+): FastifyInstance {
   const app = Fastify({
     logger:
       process.env.NODE_ENV === 'test'
@@ -79,6 +89,7 @@ export function buildApp(reader: ObservationReader, auth: AuthDeps): FastifyInst
   registerMarketRoutes(app, reader);
   registerNetworkRoutes(app, reader);
   registerScenarioRoutes(app, reader);
+  registerRequestRoutes(app, requests);
 
   return app;
 }

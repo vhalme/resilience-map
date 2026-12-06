@@ -24,9 +24,14 @@ import {
   deleteSession,
   auditHeads,
   latestReceivedPerSource,
+  targetGroupOwners,
+  insertDataRequest,
+  getDataRequest,
+  listDataRequests,
 } from '@resmap/db';
 import { buildApp } from './app.ts';
 import { startAnchoring } from './audit/anchors.ts';
+import { requestKeysFromEnv } from './requests/keys.ts';
 import { anchored, observeDataFreshness } from './telemetry/metrics.ts';
 import { keycloakOidc } from './auth/oidc.ts';
 import { createTokenVerifier, remoteKeys } from './auth/tokens.ts';
@@ -95,6 +100,16 @@ const app = buildApp(
     getScenarioRun: (id, actor) => getScenarioRun(db, id, actor),
   },
   auth,
+  {
+    store: {
+      targetGroupOwners: (group) => targetGroupOwners(db, group),
+      insert: (r) => insertDataRequest(db, r),
+      get: (id, tenant) => getDataRequest(db, id, tenant),
+      list: (tenant) => listDataRequests(db, tenant),
+    },
+    // Without keys (not generated yet) request routes answer 503; everything else works.
+    keys: requestKeysFromEnv(process.env),
+  },
 );
 
 // Audit anchors to the log stream (ADR 0018); default every 5 minutes.
