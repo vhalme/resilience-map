@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "check": "pnpm format && pnpm lint && pnpm typecheck && pnpm arch && pnpm test && pnpm check:ingest && pnpm check:observability",
+    "check": "pnpm format && pnpm lint && pnpm typecheck && pnpm arch && python3 -I scripts/check-dockerfile.py && pnpm test && pnpm check:ingest && pnpm check:observability",
     "format": "prettier --check .",
     "format:fix": "prettier --write .",
     "lint": "eslint .",

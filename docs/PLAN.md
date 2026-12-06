@@ -83,8 +83,9 @@ seals as the production answer); keyed contributor fingerprint shared by A and B
 - [x] PROTOCOL.md v1 (2026-12-06)
 - [x] Test vectors generated deterministically and committed; a test fails if they change
       (2026-12-06)
-- [ ] API: analysts create requests; the API signs them and the invitation (government
-      key); audit rows for requests
+- [x] API: analysts create requests; the API signs them and the invitation with the
+      tenant's key (decision 5, 2026-12-06); audit rows; refuses groups smaller than k and
+      k below 3; public key directory (2026-12-06)
 - Moved to Phase 5: owner key certification lives in aggregator B, not in the API.
 
 ## Phase 5 - Aggregators (parallel sessions possible)

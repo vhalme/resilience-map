@@ -6,8 +6,13 @@ WORKDIR /repo
 
 # Manifests first, so the dependency layer is cached until a manifest changes
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# Every workspace package's manifest: a package missing here gets no dependencies installed
+# and fails only when the container starts (it happened with packages/crypto).
+# scripts/check-dockerfile.py (in pnpm check) enforces this.
 COPY packages/shared/package.json packages/shared/
 COPY packages/db/package.json packages/db/
+COPY packages/domain/package.json packages/domain/
+COPY packages/crypto/package.json packages/crypto/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 RUN pnpm install --frozen-lockfile --ignore-scripts
