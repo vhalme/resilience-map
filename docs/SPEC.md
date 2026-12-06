@@ -231,19 +231,34 @@ Acceptance:
 
 ### C5. Identity, audit and monitoring
 
-- Keycloak (OIDC). Web: auth code + PKCE. Owner client: native-app flow with PKCE via the
-  system browser. Roles `analyst`, `admin`, `owner`; tenant and organisation claims.
-- Audit log: append-only, **hash-chained** (each row stores the previous row's hash), with
-  a verifier command. Records user, tenant, action, parameters, time; for C4 the request id
-  and contributor count, never identities of contributors to an aggregate.
+- Keycloak (OIDC). Web: authorization code + PKCE, run by the API as a backend for frontend
+  (ADR 0016): tokens stay on the server, the browser holds an `httpOnly`, `SameSite=Strict`
+  session cookie, and state-changing requests carry a CSRF header. Other clients (owner
+  client, MCP agent) send bearer tokens checked against Keycloak's keys. Owner client:
+  native-app flow with PKCE via the system browser. Roles `analyst`, `admin`, `owner`;
+  `tenant` and `organisation` claims, editable by admins only.
+- Every route declares who may call it (public, or a list of roles). Both login paths end in
+  one principal: user, tenant, organisation, roles.
+- Tenants (ADR 0017): a tenant is one government body. Evidence and the network are shared;
+  scenario runs (later C4 requests) belong to a tenant. Every analyst in a tenant can open
+  its runs; other tenants get 404. Enforced in the API and by Postgres row-level security.
+- Audit log (ADR 0018): append-only, **hash-chained** per tenant (each row stores the
+  previous row's hash), written only through a database function. Records user, tenant,
+  action, parameters, time; for C4 the request id and contributor count, never identities
+  of contributors to an aggregate. The API writes each chain's latest hash to Loki every few
+  minutes (anchors). A verifier command checks the hashes and the anchors.
 - Monitoring: OpenTelemetry traces and metrics from every service (incl. the Kotlin
   aggregator), Prometheus, Loki, Grafana; dashboards and alert rules in git (aggregator
   unreachable, A/B count mismatch, ingest staleness, error rate).
 
 Acceptance:
-- [ ] Unauthenticated requests are rejected (test).
+- [ ] Unauthenticated requests to any non-public route are rejected with 401; a route
+      without an access declaration stops the app (tests).
+- [ ] A session request that changes state without the CSRF header is rejected (test).
+- [ ] Tenant B cannot read tenant A's run, through the API or in SQL with tenant B set; with
+      no tenant set, SQL returns no runs (tests).
 - [ ] Each scenario run and C4 action writes an audit row; the verifier detects a modified
-      row (test).
+      row, a deleted newest row and a rewritten chain (against an anchor) (tests).
 - [ ] A Grafana dashboard shows request rate, errors and aggregation status; one alert rule
       fires in a test (e.g. aggregator B stopped).
 
