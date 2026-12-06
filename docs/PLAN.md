@@ -77,10 +77,12 @@ Decisions 2026-12-06 (ADR 0005 revised and accepted): HPKE (RFC 9180) for shares
 bound to request, owner, party and submission; aggregator B certifies owner keys (eIDAS
 seals as the production answer); keyed contributor fingerprint shared by A and B only.
 
-- [ ] `packages/crypto`: field and shares, canonical JSON, Ed25519 signing, HPKE (checked
-      against the RFC 9180 test vector), protocol messages, combination
+- [x] `packages/crypto`: field and shares, canonical JSON, Ed25519 signing, HPKE (checked
+      against the RFC 9180 and RFC 8032 test vectors), protocol messages, combination
+      (2026-12-06)
 - [x] PROTOCOL.md v1 (2026-12-06)
-- [ ] Test vectors generated deterministically and committed; CI fails if they change
+- [x] Test vectors generated deterministically and committed; a test fails if they change
+      (2026-12-06)
 - [ ] API: analysts create requests; the API signs them and the invitation (government
       key); audit rows for requests
 - Moved to Phase 5: owner key certification lives in aggregator B, not in the API.

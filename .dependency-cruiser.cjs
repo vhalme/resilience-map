@@ -67,7 +67,15 @@ module.exports = {
       comment: 'Crypto primitives come from well-known libraries, used only in packages/crypto.',
       severity: 'error',
       from: { path: '^(apps|packages|services)/(?!crypto/)' },
-      to: { path: '(^|node_modules/)(libsodium[^/]*|@noble/[^/]+)(/|$)' },
+      to: { path: '(^|node_modules/)(libsodium[^/]*|@noble/[^/]+|@hpke/[^/]+)(/|$)' },
+    },
+    {
+      name: 'crypto-is-a-leaf',
+      comment:
+        'The protocol core depends on no other package of ours, so both aggregators, the API and the owner client can share it without pulling in storage or HTTP (PROTOCOL.md).',
+      severity: 'error',
+      from: { path: '^packages/crypto/' },
+      to: { path: '^(apps|packages/(?!crypto/))' },
     },
   ],
   options: {
