@@ -36,7 +36,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(resmap_up{service_name=\"resmap-api\"}) or vector(0)",
+          "expr": "max(last_over_time(resmap_up{service_name=\"resmap-api\"}[1m])) or vector(0)",
           "legendFormat": "",
           "instant": true,
           "range": false
@@ -160,7 +160,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "time() - max(resmap_audit_anchor_last_success_seconds{service_name=\"resmap-api\"})",
+          "expr": "time() - max(last_over_time(resmap_audit_anchor_last_success_seconds{service_name=\"resmap-api\"}[10m]))",
           "legendFormat": "",
           "instant": true,
           "range": false
@@ -216,7 +216,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(time() - resmap_data_latest_received_seconds) / 86400",
+          "expr": "(time() - max by (source) (resmap_data_latest_received_seconds)) / 86400",
           "legendFormat": "{{source}}",
           "instant": true,
           "range": false

@@ -52,7 +52,9 @@ def thresholds(*steps):
 
 panels = [
     panel(1, "API", "stat", 0, 0, 4, 4,
-          [q(f"max(resmap_up{{{API}}}) or vector(0)", instant=True)],
+          # Pushed series get no staleness marker; look at the last minute only, so "Down" shows
+          # within a minute rather than after the 5-minute lookback.
+          [q(f"max(last_over_time(resmap_up{{{API}}}[1m])) or vector(0)", instant=True)],
           description="Heartbeat from the API process (alert ApiDown when it stops).",
           defaults={"mappings": [{"type": "value", "options": {
               "0": {"text": "Down", "color": "red"}, "1": {"text": "Up", "color": "green"}}}],
@@ -65,13 +67,15 @@ panels = [
           defaults={"decimals": 1, **thresholds((None, "green"), (1, "orange"), (5, "red"))},
           options={"colorMode": "value", "graphMode": "none"}),
     panel(3, "Audit anchor age", "stat", 8, 0, 4, 4,
-          [q(f"time() - max(resmap_audit_anchor_last_success_seconds{{{API}}})", instant=True)],
+          [q(f"time() - max(last_over_time(resmap_audit_anchor_last_success_seconds{{{API}}}[10m]))",
+             instant=True)],
           unit="s", description="Time since chain heads were last written to the log stream "
           "(ADR 0018). Alert AuditAnchorsMissing above 15 minutes.",
           defaults=thresholds((None, "green"), (600, "orange"), (900, "red")),
           options={"colorMode": "value", "graphMode": "none"}),
     panel(4, "Newest data received, days ago", "stat", 12, 0, 6, 4,
-          [q("(time() - resmap_data_latest_received_seconds) / 86400", "{{source}}", instant=True)],
+          [q("(time() - max by (source) (resmap_data_latest_received_seconds)) / 86400", "{{source}}",
+             instant=True)],
           unit="d", description="Age of the newest observation per source. Alert TradeDataStale "
           "for Comext above 45 days.",
           defaults={"decimals": 0, **thresholds((None, "green"), (35, "orange"), (45, "red"))},

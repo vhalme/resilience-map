@@ -10,6 +10,9 @@ const meter = metrics.getMeter('resmap-api');
 export const requestDuration = meter.createHistogram('resmap.http.request.duration', {
   description: 'API request duration by route, method and status',
   unit: 's',
+  // The SDK's default buckets (0, 5, 10, 25 ...) suit milliseconds; in seconds every request
+  // would land in the first bucket and every percentile would read about 4.75 s.
+  advice: { explicitBucketBoundaries: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10] },
 });
 
 export const scenarioRuns = meter.createCounter('resmap.scenario.runs', {

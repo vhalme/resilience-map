@@ -67,8 +67,9 @@ protocol and test vectors are fixed.
 - [x] Tenants with Postgres row-level security on scenario runs (ADR 0017) (2026-12-06)
 - [x] Hash-chained audit log per tenant, anchors in the log stream, `pnpm audit:verify`;
       tests incl. tampering as the owner (ADR 0018) (2026-12-06)
-- [ ] OpenTelemetry in api; collector, Prometheus, Grafana, Loki in compose; first
-      dashboard and alert rules in git
+- [x] OpenTelemetry in api; collector, Prometheus, Loki, Tempo, Grafana in compose; first
+      dashboard and alert rules in git, rules tested with promtool (ADR 0019) (2026-12-06).
+      Aggregator alerts and the aggregation-status panel follow in Phase 5.
 
 ## Phase 4 - Protocol and crypto core
 

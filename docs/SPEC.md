@@ -252,15 +252,18 @@ Acceptance:
   unreachable, A/B count mismatch, ingest staleness, error rate).
 
 Acceptance:
-- [ ] Unauthenticated requests to any non-public route are rejected with 401; a route
+- [x] Unauthenticated requests to any non-public route are rejected with 401; a route
       without an access declaration stops the app (tests).
-- [ ] A session request that changes state without the CSRF header is rejected (test).
-- [ ] Tenant B cannot read tenant A's run, through the API or in SQL with tenant B set; with
+- [x] A session request that changes state without the CSRF header is rejected (test).
+- [x] Tenant B cannot read tenant A's run, through the API or in SQL with tenant B set; with
       no tenant set, SQL returns no runs (tests).
-- [ ] Each scenario run and C4 action writes an audit row; the verifier detects a modified
+- [x] Each scenario run and C4 action writes an audit row; the verifier detects a modified
       row, a deleted newest row and a rewritten chain (against an anchor) (tests).
 - [ ] A Grafana dashboard shows request rate, errors and aggregation status; one alert rule
-      fires in a test (e.g. aggregator B stopped).
+      fires in a test (e.g. aggregator B stopped). Done except aggregation status and the
+      aggregator alerts (Phase 5): request rate, errors, latency, anchors and data age are
+      on the dashboard; every rule fires in a promtool test; ApiDown fired live.
+      (C4 actions are audited when C4 exists.)
 
 ### C6. Alerts (LLM extraction)
 
