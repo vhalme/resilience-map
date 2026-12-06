@@ -18,12 +18,20 @@ export function startAnchoring(opts: {
   log: { info: (obj: object, msg: string) => void; warn: (obj: object, msg: string) => void };
   intervalMs: number;
   now?: () => Date;
+  /** Called after every tenant's head was logged (feeds the "anchors missing" alert) */
+  onAnchored?: (at: Date) => void;
 }): () => void {
   const now = opts.now ?? (() => new Date());
   const anchor = async () => {
     try {
-      for (const h of await opts.heads())
-        opts.log.info({ [ANCHOR_FIELD]: { ...h, at: now().toISOString() } }, 'audit anchor');
+      const at = now();
+      for (const h of await opts.heads()) {
+        const anchor = { [ANCHOR_FIELD]: { ...h, at: at.toISOString() } };
+        // The anchor is in the message too, so a log store that keeps only the line (Loki
+        // over OTLP keeps fields as metadata) still keeps it verbatim (ADR 0019, 5).
+        opts.log.info(anchor, JSON.stringify(anchor));
+      }
+      opts.onAnchored?.(at);
     } catch (err) {
       // A missed anchor weakens the guarantee for a while; it must be visible, not fatal.
       opts.log.warn({ err }, 'audit anchor failed');

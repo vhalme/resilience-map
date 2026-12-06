@@ -1,0 +1,25 @@
+# Prometheus (ADR 0019). Services push metrics through the collector to the OTLP receiver
+# (--web.enable-otlp-receiver); the only scrape is the collector's own health.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/rules/*.rules.yml
+
+otlp:
+  # Keep these resource attributes as labels, so rules and dashboards can select a service.
+  promote_resource_attributes:
+    - service.name
+    - service.namespace
+    - deployment.environment.name
+
+storage:
+  tsdb:
+    # Pushed samples can arrive a little late (batching); accept them.
+    out_of_order_time_window: 30m
+
+scrape_configs:
+  - job_name: otel-collector
+    static_configs:
+      - targets: ['otel-collector:8888']

@@ -10,8 +10,9 @@ synthetic data.
 Built by Vladimir Halme as a work sample: an independent take on a problem described in a
 public job posting. It uses no data or knowledge from any company.
 
-Status: Phase 1 done: real EU gallium imports (Eurostat, monthly since 2021) on the
-Overview, and a supply network with a clearly marked synthetic site layer for Germany.
+Status: Phases 1-3 done: real EU gallium imports (Eurostat, monthly since 2021) on the
+Overview; a supply network with a clearly marked synthetic site layer for Germany; shock
+scenarios with substitution; sign-in, tenants, a tamper-evident audit log and monitoring.
 See `docs/PLAN.md`.
 
 ## Run it
@@ -21,7 +22,7 @@ Requires Node 24, pnpm 10 and Docker.
 ```sh
 cp .env.example .env          # local-only credentials
 pnpm install
-docker compose up -d --build  # postgres, migrate, api (:3100), web (:8088)
+docker compose up -d --build  # postgres, keycloak (:8180), api (:3100), web (:8088), monitoring
 set -a; . ./.env; set +a      # export the database URLs for host commands
 pnpm seed                     # one synthetic fixture observation
 cd ingest
@@ -30,6 +31,30 @@ uv run resmap-ingest usgs                               # production and capacit
 uv run resmap-ingest synthetic                          # synthetic site layer (Germany)
 cd ..
 open http://localhost:8088
+```
+
+Sign in with a fictional local account: `ana` / `ana-local` (analyst, demo economy
+ministry), `sam` / `sam-local` (analyst, demo stockpiling agency), `adam` / `adam-local`
+(admin, economy ministry). Each sees only their own body's scenario runs.
+
+| Address | What |
+| --- | --- |
+| http://localhost:8088 | Web app |
+| http://localhost:8180 | Keycloak (admin console: `admin` / `admin-local`) |
+| http://localhost:3300 | Grafana: dashboard "Resilience Map: API", logs, traces |
+| http://localhost:9090 | Prometheus: metrics and alert rules |
+
+For the Vite dev server (`pnpm --filter @resmap/web dev`, :5180) run the API on the host
+with `set -a; . ./.env; set +a; pnpm --filter @resmap/api dev`; add
+`OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` to send its telemetry to the stack.
+
+## Audit log
+
+Every scenario run and opening is written to a per-tenant hash chain; the API writes each
+chain's head to its log every 5 minutes (anchors, ADR 0018). Verify:
+
+```sh
+pnpm audit:verify --loki http://localhost:3101   # hashes, links and anchors
 ```
 
 ## Monthly data run
@@ -42,7 +67,8 @@ becomes a Kubernetes CronJob with the deployment (Phase 7).
 ## Checks
 
 ```sh
-pnpm check   # format, lint, typecheck, dependency rules, unit and database tests
+pnpm check   # format, lint, typecheck, dependency rules, unit and database tests,
+             # alert rule tests and monitoring configs (needs Docker)
 pnpm e2e     # Playwright + axe (WCAG 2.1 AA) on the web app, API stubbed
 ```
 

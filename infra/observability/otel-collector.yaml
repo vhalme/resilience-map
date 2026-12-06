@@ -1,0 +1,61 @@
+# OpenTelemetry Collector (ADR 0019): every service sends traces, metrics and logs here.
+# It removes secrets, then passes metrics to Prometheus, logs to Loki and traces to Tempo.
+receivers:
+  otlp:
+    protocols:
+      grpc: { endpoint: 0.0.0.0:4317 }
+      http: { endpoint: 0.0.0.0:4318 }
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 20
+
+  # Second line of redaction (the services redact first). Tokens, cookies and the login
+  # callback's code and state must never be stored (ADR 0019, 2).
+  transform/redact:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - delete_key(attributes, "http.request.header.authorization")
+          - delete_key(attributes, "http.request.header.cookie")
+          - delete_key(attributes, "http.response.header.set-cookie")
+          # Every attribute, not a list of known keys: instrumentations differ in where they
+          # put the URL (@fastify/otel uses url.path, with the query).
+          - replace_all_patterns(attributes, "value", "(code|state|session_state|nonce|id_token_hint)=[^&\" ]*", "$$1=REDACTED")
+          - replace_pattern(name, "(code|state|session_state|nonce|id_token_hint)=[^&\" ]*", "$$1=REDACTED")
+    log_statements:
+      - context: log
+        statements:
+          - replace_pattern(body, "(code|state|session_state|nonce|id_token_hint)=[^&\" ]*", "$$1=REDACTED")
+          - replace_all_patterns(attributes, "value", "(code|state|session_state|nonce|id_token_hint)=[^&\" ]*", "$$1=REDACTED")
+          - delete_key(attributes, "authorization")
+          - delete_key(attributes, "cookie")
+
+  batch: {}
+
+exporters:
+  otlphttp/prometheus:
+    endpoint: http://prometheus:9090/api/v1/otlp
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls: { insecure: true }
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, transform/redact, batch]
+      exporters: [otlp/tempo]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlphttp/prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, transform/redact, batch]
+      exporters: [otlphttp/loki]

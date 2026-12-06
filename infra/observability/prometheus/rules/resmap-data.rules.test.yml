@@ -1,0 +1,24 @@
+# Slow-moving data alerts, tested with a coarse evaluation interval so 47 simulated days
+# run in a second rather than evaluating every 15 seconds.
+rule_files:
+  - resmap.rules.yml
+
+evaluation_interval: 30m
+
+tests:
+  # TradeDataStale: newest Comext data received at t=0; alert after 45 days and an hour.
+  # Samples every 4 minutes: Prometheus only looks back 5 minutes for the latest sample.
+  - interval: 4m
+    input_series:
+      - series: 'resmap_data_latest_received_seconds{source="eurostat-comext", service_name="resmap-api"}'
+        values: '0x17000'
+    alert_rule_test:
+      - eval_time: 44d
+        alertname: TradeDataStale
+        exp_alerts: []
+      - eval_time: 47d
+        alertname: TradeDataStale
+        exp_alerts:
+          - exp_labels: { severity: warning, source: eurostat-comext, service_name: resmap-api }
+            exp_annotations:
+              summary: No new Eurostat Comext data received for over 45 days.

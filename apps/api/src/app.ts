@@ -14,6 +14,8 @@ import {
 } from './contracts.ts';
 import { registerAuth, type AuthDeps } from './auth/plugin.ts';
 import { toQuantity } from './quantity.ts';
+import { requestDuration } from './telemetry/metrics.ts';
+import { redactUrl } from './telemetry/redact.ts';
 import type { ObservationReader } from './reader.ts';
 import { registerMarketRoutes } from './routes/markets.ts';
 import { registerNetworkRoutes } from './routes/network.ts';
@@ -23,12 +25,31 @@ export type { ObservationReader } from './reader.ts';
 
 export function buildApp(reader: ObservationReader, auth: AuthDeps): FastifyInstance {
   const app = Fastify({
-    logger: process.env.NODE_ENV !== 'test',
+    logger:
+      process.env.NODE_ENV === 'test'
+        ? false
+        : {
+            // Never log the login callback's code and state (ADR 0019, 2)
+            serializers: {
+              req: (req: { method: string; url: string }) => ({
+                method: req.method,
+                url: redactUrl(req.url),
+              }),
+            },
+          },
   }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   app.addHook('onRoute', enforceContract);
   registerAuth(app, auth);
+  app.addHook('onResponse', (req, reply, done) => {
+    requestDuration.record(reply.elapsedTime / 1000, {
+      'http.route': req.routeOptions.url ?? 'unmatched',
+      'http.request.method': req.method,
+      'http.response.status_code': reply.statusCode,
+    });
+    done();
+  });
 
   app.get('/api/health', { schema: { response: { 200: HealthResponse } } }, () => ({
     status: 'ok' as const,

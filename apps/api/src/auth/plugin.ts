@@ -8,6 +8,7 @@ import { CallbackQuery, LoginQuery, LogoutResponse, MeResponse, routes } from '.
 import { challengeFor, randomVerifier, type OidcClient, type Tokens } from './oidc.ts';
 import { allows, Principal, type Access } from './principal.ts';
 import type { SessionStore } from './store.ts';
+import { logins } from '../telemetry/metrics.ts';
 import type { TokenVerifier } from './tokens.ts';
 
 /**
@@ -193,6 +194,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthDeps): void {
         principal = await deps.verifier(tokens.accessToken);
       } catch (e) {
         req.log.warn({ err: e }, 'login callback rejected');
+        logins.add(1, { result: 'failed' });
         return reply.code(400).send({ error: 'login could not be completed' });
       }
       const sessionId = randomId();
@@ -207,6 +209,7 @@ export function registerAuth(app: FastifyInstance, deps: AuthDeps): void {
         access_expires_at: expiry(tokens.expiresIn),
         expires_at: sessionExpiry(tokens),
       });
+      logins.add(1, { result: 'ok' });
       reply.setCookie(SESSION_COOKIE, sessionId, { ...cookieOptions, sameSite: 'strict' });
       return reply.redirect(login.return_to);
     },

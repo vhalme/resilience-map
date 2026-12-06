@@ -1,0 +1,37 @@
+# Loki, single process with local storage (ADR 0019). Logs arrive over OTLP from the
+# collector; resource and log attributes become labels or structured metadata.
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+
+common:
+  path_prefix: /loki
+  replication_factor: 1
+  ring:
+    kvstore: { store: inmemory }
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+
+schema_config:
+  configs:
+    - from: 2026-01-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index: { prefix: index_, period: 24h }
+
+limits_config:
+  allow_structured_metadata: true
+  # Audit anchors live here (ADR 0018); keep them a good while even locally.
+  retention_period: 2160h
+
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+
+analytics:
+  reporting_enabled: false

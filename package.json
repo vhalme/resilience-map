@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "check": "pnpm format && pnpm lint && pnpm typecheck && pnpm arch && pnpm test && pnpm check:ingest",
+    "check": "pnpm format && pnpm lint && pnpm typecheck && pnpm arch && pnpm test && pnpm check:ingest && pnpm check:observability",
     "format": "prettier --check .",
     "format:fix": "prettier --write .",
     "lint": "eslint .",
@@ -19,7 +19,8 @@
     "seed": "pnpm --filter @resmap/db seed",
     "audit:verify": "pnpm --filter @resmap/db audit:verify",
     "check:ingest": "cd ingest && uv run ruff format --check . && uv run ruff check . && uv run pytest -q",
-    "ingest:monthly": "cd ingest && uv run resmap-ingest comext --latest 12 --cache ../data/raw/comext && uv run resmap-ingest synthetic"
+    "ingest:monthly": "cd ingest && uv run resmap-ingest comext --latest 12 --cache ../data/raw/comext && uv run resmap-ingest synthetic",
+    "check:observability": "bash scripts/check-observability.sh"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

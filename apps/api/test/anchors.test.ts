@@ -17,10 +17,10 @@ describe('audit anchors (ADR 0018)', () => {
     });
     await vi.advanceTimersByTimeAsync(0);
     expect(info).toHaveBeenCalledTimes(2);
-    expect(info).toHaveBeenCalledWith(
-      { [ANCHOR_FIELD]: { tenant: 'a', seq: 3, hash: 'h3', at: '2026-12-06T10:00:00.000Z' } },
-      'audit anchor',
-    );
+    const anchor = {
+      [ANCHOR_FIELD]: { tenant: 'a', seq: 3, hash: 'h3', at: '2026-12-06T10:00:00.000Z' },
+    };
+    expect(info).toHaveBeenCalledWith(anchor, JSON.stringify(anchor));
     await vi.advanceTimersByTimeAsync(60_000);
     expect(info).toHaveBeenCalledTimes(4);
     stop();

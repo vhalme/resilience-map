@@ -24,7 +24,7 @@ const { values } = parseArgs({
 
 async function anchorsFromLoki(base: string): Promise<Anchor[]> {
   const url = new URL('/loki/api/v1/query_range', base);
-  url.searchParams.set('query', '{service="api"} |= "auditAnchor"');
+  url.searchParams.set('query', '{service_name="resmap-api"} |= "auditAnchor"');
   url.searchParams.set('limit', '5000');
   url.searchParams.set('start', String((Date.now() - 30 * 86_400_000) * 1e6));
   const res = await fetch(url);

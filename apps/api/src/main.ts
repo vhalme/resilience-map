@@ -23,9 +23,11 @@ import {
   updateSessionTokens,
   deleteSession,
   auditHeads,
+  latestReceivedPerSource,
 } from '@resmap/db';
 import { buildApp } from './app.ts';
 import { startAnchoring } from './audit/anchors.ts';
+import { anchored, observeDataFreshness } from './telemetry/metrics.ts';
 import { keycloakOidc } from './auth/oidc.ts';
 import { createTokenVerifier, remoteKeys } from './auth/tokens.ts';
 
@@ -100,7 +102,11 @@ const stopAnchoring = startAnchoring({
   heads: () => auditHeads(db),
   log: app.log,
   intervalMs: Number(process.env.AUDIT_ANCHOR_MS ?? 300_000),
+  onAnchored: anchored,
 });
+
+// The data's own clock: newest received date per source (ingest staleness alert)
+observeDataFreshness(() => latestReceivedPerSource(db));
 
 app.addHook('onClose', async () => {
   stopAnchoring();

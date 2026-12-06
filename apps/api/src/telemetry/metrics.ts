@@ -1,0 +1,61 @@
+import { metrics, type Attributes } from '@opentelemetry/api';
+
+/**
+ * The API's own metrics (SPEC C5, ADR 0019). Without a meter provider (tests, plain local
+ * runs) these are no-ops. Names become Prometheus names with `_` and a unit suffix, e.g.
+ * resmap.http.request.duration (s) -> resmap_http_request_duration_seconds.
+ */
+const meter = metrics.getMeter('resmap-api');
+
+export const requestDuration = meter.createHistogram('resmap.http.request.duration', {
+  description: 'API request duration by route, method and status',
+  unit: 's',
+});
+
+export const scenarioRuns = meter.createCounter('resmap.scenario.runs', {
+  description: 'Scenario runs stored, by tenant',
+});
+
+export const logins = meter.createCounter('resmap.auth.logins', {
+  description: 'Completed and failed web logins',
+});
+
+/**
+ * Heartbeat: metrics are pushed, so Prometheus has no target to mark down. The alert
+ * "API down" fires when this series stops arriving (ADR 0019, 3).
+ */
+meter
+  .createObservableGauge('resmap.up', { description: '1 while the API process runs' })
+  .addCallback((r) => r.observe(1));
+
+let lastAnchor: number | undefined;
+/** Called after each successful anchor (ADR 0018) */
+export function anchored(at: Date): void {
+  lastAnchor = at.getTime() / 1000;
+}
+meter
+  .createObservableGauge('resmap.audit.anchor.last_success', {
+    description: 'Unix time of the last audit anchor written to the log stream',
+    unit: 's',
+  })
+  .addCallback((r) => {
+    if (lastAnchor !== undefined) r.observe(lastAnchor);
+  });
+
+/**
+ * Newest received date per source: the data's own clock. An alert fires when a monthly
+ * source has not delivered for too long (ingest staleness).
+ */
+export function observeDataFreshness(
+  latest: () => Promise<{ source: string; receivedAt: Date }[]>,
+): void {
+  meter
+    .createObservableGauge('resmap.data.latest_received', {
+      description: 'Unix time of the newest observation received, per source',
+      unit: 's',
+    })
+    .addCallback(async (r) => {
+      for (const x of await latest().catch(() => []))
+        r.observe(x.receivedAt.getTime() / 1000, { source: x.source } satisfies Attributes);
+    });
+}

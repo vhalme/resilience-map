@@ -1,0 +1,45 @@
+# Alert rules (SPEC C5, ADR 0019). Each has a test in resmap.rules.test.yml that makes it
+# fire and one that keeps it quiet: `pnpm check:alerts`.
+groups:
+  - name: resmap-api
+    rules:
+      # Metrics are pushed, so there is no scrape target to go down: the heartbeat gauge
+      # stops arriving instead.
+      - alert: ApiDown
+        expr: absent_over_time(resmap_up{service_name="resmap-api"}[1m])
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: The API has sent no heartbeat for over two minutes.
+
+      - alert: ApiErrorRate
+        expr: |
+          sum(rate(resmap_http_request_duration_seconds_count{service_name="resmap-api", http_response_status_code=~"5.."}[5m]))
+            / sum(rate(resmap_http_request_duration_seconds_count{service_name="resmap-api"}[5m]))
+            > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: More than 5% of API requests fail with a server error.
+
+  - name: resmap-audit
+    rules:
+      # Anchors are written every 5 minutes (ADR 0018). Without them, deleted or rewritten
+      # audit rows could go unnoticed, so a gap of three intervals is an alert.
+      - alert: AuditAnchorsMissing
+        expr: time() - max(resmap_audit_anchor_last_success_seconds{service_name="resmap-api"}) > 900
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: No audit anchor has been written for over 15 minutes.
+
+  - name: resmap-data
+    rules:
+      # Comext publishes monthly, mid-month. Over 45 days without a new release means the
+      # monthly ingest did not run or found nothing.
+      - alert: TradeDataStale
+        expr: time() - resmap_data_latest_received_seconds{source="eurostat-comext"} > 45 * 86400
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: No new Eurostat Comext data received for over 45 days.

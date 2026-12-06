@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { ErrorResponse } from '../contracts.ts';
 import type { ObservationReader } from '../reader.ts';
+import { scenarioRuns } from '../telemetry/metrics.ts';
 import { ENGINE_VERSION, loadScenarioData, runScenario } from '../scenario/service.ts';
 
 export function registerScenarioRoutes(app: FastifyInstance, reader: ObservationReader): void {
@@ -39,6 +40,7 @@ export function registerScenarioRoutes(app: FastifyInstance, reader: Observation
         assumptions: { ...req.body, asOf: asOf.toISOString() },
         result,
       });
+      scenarioRuns.add(1, { tenant });
       return reply.code(201).send(result);
     },
   );

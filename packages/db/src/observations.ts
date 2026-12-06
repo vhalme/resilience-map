@@ -62,3 +62,16 @@ export async function latestObservation(
     .limit(1)
     .executeTakeFirst();
 }
+
+/** Newest received date per source: how fresh each source's data is (monitoring). */
+export async function latestReceivedPerSource(
+  db: Kysely<Database>,
+): Promise<{ source: string; receivedAt: Date }[]> {
+  const rows = await db
+    .selectFrom('observation')
+    .select(['source_id', (eb) => eb.fn.max('received_at').as('latest')])
+    .where('synthetic', '=', false)
+    .groupBy('source_id')
+    .execute();
+  return rows.map((r) => ({ source: r.source_id, receivedAt: new Date(r.latest) }));
+}
