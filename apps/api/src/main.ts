@@ -22,8 +22,10 @@ import {
   getSession,
   updateSessionTokens,
   deleteSession,
+  auditHeads,
 } from '@resmap/db';
 import { buildApp } from './app.ts';
+import { startAnchoring } from './audit/anchors.ts';
 import { keycloakOidc } from './auth/oidc.ts';
 import { createTokenVerifier, remoteKeys } from './auth/tokens.ts';
 
@@ -88,12 +90,22 @@ const app = buildApp(
     latestForMonths: (q) => latestForMonths(db, q),
     latestNodeValues: (q) => latestNodeValues(db, q),
     insertScenarioRun: (run) => insertScenarioRun(db, run),
-    getScenarioRun: (id, tenant) => getScenarioRun(db, id, tenant),
+    getScenarioRun: (id, actor) => getScenarioRun(db, id, actor),
   },
   auth,
 );
 
-app.addHook('onClose', () => db.destroy());
+// Audit anchors to the log stream (ADR 0018); default every 5 minutes.
+const stopAnchoring = startAnchoring({
+  heads: () => auditHeads(db),
+  log: app.log,
+  intervalMs: Number(process.env.AUDIT_ANCHOR_MS ?? 300_000),
+});
+
+app.addHook('onClose', async () => {
+  stopAnchoring();
+  await db.destroy();
+});
 
 const port = Number(process.env.PORT ?? 3000);
 await app.listen({ port, host: '0.0.0.0' });

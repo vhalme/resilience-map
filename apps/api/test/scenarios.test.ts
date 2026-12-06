@@ -139,8 +139,8 @@ const reader: ObservationReader = {
     return Promise.resolve(r.id);
   },
   // Mirrors the database: another tenant's run looks like no run (RLS is tested in db/test)
-  getScenarioRun: (id, tenant) =>
-    Promise.resolve(stored.get(id)?.tenant === tenant ? stored.get(id) : undefined),
+  getScenarioRun: (id, actor) =>
+    Promise.resolve(stored.get(id)?.tenant === actor.tenant ? stored.get(id) : undefined),
 };
 
 const request = {

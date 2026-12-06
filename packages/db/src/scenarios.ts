@@ -1,13 +1,15 @@
 import { sql, type Kysely, type Selectable } from 'kysely';
 import type { Observation } from './observations.ts';
 import type { Database, ScenarioRunTable } from './schema.ts';
+import { appendAudit } from './audit.ts';
 import { withTenant } from './tenancy.ts';
 
 export type ScenarioRun = Selectable<ScenarioRunTable>;
 
 /**
- * Stores a run for a tenant. Row-level security refuses a row for any tenant other than
- * the one set for the transaction (ADR 0017).
+ * Stores a run for a tenant and audits it in the same transaction: no run without its audit
+ * row (ADR 0018). Row-level security refuses a row for any tenant other than the one set
+ * for the transaction (ADR 0017).
  */
 export async function insertScenarioRun(
   db: Kysely<Database>,
@@ -19,7 +21,7 @@ export async function insertScenarioRun(
     engineVersion: string;
     assumptions: unknown;
     result: unknown;
-    createdBy?: string;
+    createdBy: string;
   },
 ): Promise<string> {
   return withTenant(db, run.tenant, async (trx) => {
@@ -32,28 +34,43 @@ export async function insertScenarioRun(
         engine_version: run.engineVersion,
         assumptions: JSON.stringify(run.assumptions),
         result: JSON.stringify(run.result),
-        created_by: run.createdBy ?? null,
+        created_by: run.createdBy,
       })
       .returning('id')
       .executeTakeFirstOrThrow();
+    await appendAudit(trx, run.tenant, {
+      userId: run.createdBy,
+      action: 'scenario.run',
+      params: { runId: run.id, engineVersion: run.engineVersion, assumptions: run.assumptions },
+    });
     return row.id;
   });
 }
 
-/** A run of this tenant, or nothing: another tenant's run is indistinguishable from none. */
+/**
+ * A run of this tenant, or nothing: another tenant's run is indistinguishable from none.
+ * Opening a run is audited too: who looked at which assessment matters as much as who made it.
+ */
 export async function getScenarioRun(
   db: Kysely<Database>,
   id: string,
-  tenant: string,
+  actor: { tenant: string; userId: string },
 ): Promise<ScenarioRun | undefined> {
-  return withTenant(db, tenant, (trx) =>
-    trx
+  return withTenant(db, actor.tenant, async (trx) => {
+    const run = await trx
       .selectFrom('scenario_run')
       .selectAll()
       .where('id', '=', id)
-      .where('tenant', '=', tenant) // the API filter; RLS is the second line
-      .executeTakeFirst(),
-  );
+      .where('tenant', '=', actor.tenant) // the API filter; RLS is the second line
+      .executeTakeFirst();
+    if (run)
+      await appendAudit(trx, actor.tenant, {
+        userId: actor.userId,
+        action: 'scenario.open',
+        params: { runId: id },
+      });
+    return run;
+  });
 }
 
 /** Newest observation per subject and month in a range of months, as known at `asOf`. */

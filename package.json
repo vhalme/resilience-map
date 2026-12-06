@@ -17,6 +17,7 @@
     "e2e": "pnpm --filter @resmap/web e2e",
     "db:migrate": "pnpm --filter @resmap/db migrate",
     "seed": "pnpm --filter @resmap/db seed",
+    "audit:verify": "pnpm --filter @resmap/db audit:verify",
     "check:ingest": "cd ingest && uv run ruff format --check . && uv run ruff check . && uv run pytest -q",
     "ingest:monthly": "cd ingest && uv run resmap-ingest comext --latest 12 --cache ../data/raw/comext && uv run resmap-ingest synthetic"
   },

@@ -54,7 +54,10 @@ export function registerScenarioRoutes(app: FastifyInstance, reader: Observation
     async (req, reply) => {
       const tenant = req.principal?.tenant;
       if (!tenant) return reply.code(403).send({ error: 'your account has no tenant' });
-      const run = await reader.getScenarioRun(req.params.id, tenant);
+      const run = await reader.getScenarioRun(req.params.id, {
+        tenant,
+        userId: req.principal!.userId,
+      });
       if (!run) return reply.code(404).send({ error: 'no such scenario run' });
       return ScenarioResponse.parse(run.result);
     },

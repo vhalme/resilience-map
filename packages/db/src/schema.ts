@@ -131,6 +131,17 @@ export interface AuthSessionTable {
   created_at: Generated<Date>;
 }
 
+export interface AuditLogTable {
+  tenant: string;
+  seq: string;
+  at: Date;
+  user_id: string;
+  action: string;
+  params: unknown;
+  prev_hash: string;
+  hash: string;
+}
+
 export interface Database {
   source: SourceTable;
   observation: ObservationTable;
@@ -145,4 +156,5 @@ export interface Database {
   scenario_run: ScenarioRunTable;
   auth_login: AuthLoginTable;
   auth_session: AuthSessionTable;
+  audit_log: AuditLogTable;
 }

@@ -51,15 +51,18 @@ describe.skipIf(!enabled)('tenant isolation (Postgres row-level security)', () =
 
   afterAll(async () => {
     await owner.deleteFrom('scenario_run').where('tenant', 'in', [A, B]).execute();
+    await owner.deleteFrom('audit_log').where('tenant', 'in', [A, B]).execute();
     await Promise.all([owner.destroy(), app.destroy(), single.destroy()]);
   });
 
   it('the owning tenant reads its run', async () => {
-    expect((await getScenarioRun(app, runA, A))?.created_by).toBe('user-a');
+    expect((await getScenarioRun(app, runA, { tenant: A, userId: 'user-a' }))?.created_by).toBe(
+      'user-a',
+    );
   });
 
   it('another tenant does not', async () => {
-    expect(await getScenarioRun(app, runA, B)).toBeUndefined();
+    expect(await getScenarioRun(app, runA, { tenant: B, userId: 'user-b' })).toBeUndefined();
   });
 
   it('a query with no WHERE clause sees only the tenant set for it', async () => {
