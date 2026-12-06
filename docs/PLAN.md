@@ -62,8 +62,11 @@ protocol and test vectors are fixed.
 
 ## Phase 3 - C5 identity, audit, monitoring
 
-- [ ] Keycloak in compose; realm export in git; web login (PKCE); roles, tenant
-- [ ] Hash-chained audit log + verifier command; tests
+- [x] Keycloak in compose; realm export in git; web login (PKCE) through the API as a
+      backend for frontend (ADR 0016); roles, tenant (2026-12-06)
+- [x] Tenants with Postgres row-level security on scenario runs (ADR 0017) (2026-12-06)
+- [x] Hash-chained audit log per tenant, anchors in the log stream, `pnpm audit:verify`;
+      tests incl. tampering as the owner (ADR 0018) (2026-12-06)
 - [ ] OpenTelemetry in api; collector, Prometheus, Grafana, Loki in compose; first
       dashboard and alert rules in git
 
