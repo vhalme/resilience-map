@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { signedIn } from './auth.ts';
 
 // The API is stubbed with invented figures in the real response shapes.
 const q = (p: number, month: string, unit = 'kg/month', basis = 'reported') => ({
@@ -46,6 +47,7 @@ const detail = (month: string) => ({
 });
 
 async function stub(page: Page) {
+  await signedIn(page);
   await page.route('**/api/markets/*/gallium/imports/series**', (r) => r.fulfill({ json: series }));
   await page.route('**/api/markets/*/gallium/imports?**', (r) => {
     const month = new URL(r.request().url()).searchParams.get('month')!;

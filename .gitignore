@@ -17,3 +17,6 @@ test-results/
 .pytest_cache/
 .ruff_cache/
 __pycache__/
+
+# Browser-tool scratch output
+.playwright-mcp/

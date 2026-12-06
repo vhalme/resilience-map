@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { signedIn } from './auth.ts';
 
 // Invented figures in the real response shapes.
 const q = (p: number, synthetic = false, basis = 'reported') => ({
@@ -68,6 +69,7 @@ const network = {
 };
 
 async function stub(page: Page) {
+  await signedIn(page);
   await page.route('**/api/network/start-nodes**', (r) =>
     r.fulfill({ json: { nodes: network.nodes.map(({ column: _c, ...n }) => n) } }),
   );

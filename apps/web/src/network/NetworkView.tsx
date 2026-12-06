@@ -1,3 +1,4 @@
+import { api } from '../auth/api.ts';
 import {
   ImportsSeriesResponse,
   NetworkResponse,
@@ -20,7 +21,7 @@ async function getJson<T>(
   schema: { safeParse: (x: unknown) => { success: true; data: T } | { success: false } },
   signal: AbortSignal,
 ): Promise<T> {
-  const res = await fetch(url, { signal });
+  const res = await api(url, { signal });
   if (!res.ok) throw new Error(`The API answered ${res.status}.`);
   const parsed = schema.safeParse(await res.json());
   if (!parsed.success) throw new Error('The API sent values without valid provenance.');

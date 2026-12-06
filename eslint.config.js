@@ -32,6 +32,18 @@ export default tseslint.config(
     rules: reactHooks.configs.recommended.rules,
   },
   {
+    // All API calls go through src/auth/api.ts, which adds the CSRF header and notices a
+    // lost session (ADR 0016). A direct fetch would silently skip both.
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    ignores: ['apps/web/src/auth/api.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        { name: 'fetch', message: "Use api() from 'src/auth/api.ts' (CSRF header, 401)." },
+      ],
+    },
+  },
+  {
     files: ['**/*.{js,cjs}'],
     ...tseslint.configs.disableTypeChecked,
   },

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { SignIn } from './auth/SignIn.tsx';
+import { useSession } from './auth/useSession.ts';
 import { NetworkView } from './network/NetworkView.tsx';
 import { Overview } from './overview/Overview.tsx';
 import { ScenarioView } from './scenario/ScenarioView.tsx';
@@ -18,6 +20,8 @@ export function App() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+  const { session, signOut } = useSession();
+  const signedIn = session.status === 'signed-in';
 
   return (
     <div className="layout">
@@ -38,10 +42,29 @@ export function App() {
             Scenario
           </a>
         </nav>
+        {signedIn && (
+          <div className="user">
+            <span>
+              {session.user.name}
+              {session.user.tenant && <span className="tenant"> · {session.user.tenant}</span>}
+            </span>
+            <button type="button" className="link-button" onClick={() => void signOut()}>
+              Sign out
+            </button>
+          </div>
+        )}
       </header>
 
       <main id="main">
-        {route === 'network' ? (
+        {session.status === 'loading' ? (
+          <p aria-busy="true">Checking sign-in…</p>
+        ) : session.status === 'signed-out' ? (
+          <SignIn />
+        ) : session.status === 'error' ? (
+          <p role="alert" className="error">
+            Cannot reach the server: {session.message}
+          </p>
+        ) : route === 'network' ? (
           <NetworkView />
         ) : route === 'scenario' ? (
           <ScenarioView />

@@ -1,3 +1,4 @@
+import { api } from '../auth/api.ts';
 import { ImportsResponse, type ImportsResponseBody, type Quantity } from '@resmap/shared';
 import { useEffect, useState } from 'react';
 import { QuantityView } from '../QuantityView.tsx';
@@ -30,7 +31,7 @@ export function MonthDetail({ market, month, measure, format, covered }: Props) 
   useEffect(() => {
     const controller = new AbortController();
     const url = `/api/markets/${market}/gallium/imports?month=${month}&measure=${measure}`;
-    fetch(url, { signal: controller.signal })
+    api(url, { signal: controller.signal })
       .then(async (res) => {
         if (res.status === 404) {
           return setState({

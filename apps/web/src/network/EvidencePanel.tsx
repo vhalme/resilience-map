@@ -1,3 +1,4 @@
+import { api } from '../auth/api.ts';
 import {
   EvidenceResponse,
   type EvidenceResponseBody,
@@ -133,7 +134,7 @@ function Vintages({ subject, format }: { subject: string; format: (v: number) =>
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/evidence?subject=${encodeURIComponent(subject)}&field=volume`, {
+    api(`/api/evidence?subject=${encodeURIComponent(subject)}&field=volume`, {
       signal: controller.signal,
     })
       .then(async (res) => {

@@ -1,3 +1,4 @@
+import { api } from '../auth/api.ts';
 import { ScenarioResponse } from '@resmap/shared';
 import { useEffect, useRef, useState } from 'react';
 import { countryName } from '../overview/origins.ts';
@@ -58,7 +59,7 @@ export function ScenarioView() {
     const id = idFromHash();
     if (!id) return;
     const controller = new AbortController();
-    fetch(`/api/scenarios/${id}`, { signal: controller.signal })
+    api(`/api/scenarios/${id}`, { signal: controller.signal })
       .then(parse)
       .then((s) => {
         setScenario(s);
@@ -82,7 +83,7 @@ export function ScenarioView() {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch('/api/scenarios', {
+      const res = await api('/api/scenarios', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({

@@ -1,3 +1,4 @@
+import { api } from '../auth/api.ts';
 import { ImportsSeriesResponse } from '@resmap/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { GALLIUM_EVENTS } from './events.ts';
@@ -72,7 +73,7 @@ export function Overview() {
     const controller = new AbortController();
     const requestKey = `${market}|${measure}`;
     const url = `/api/markets/${market}/gallium/imports/series?from=${FROM}&to=${currentMonth()}&measure=${measure}`;
-    fetch(url, { signal: controller.signal })
+    api(url, { signal: controller.signal })
       .then(async (res) => {
         if (!res.ok)
           return setResult({ key: requestKey, error: `The API answered ${res.status}.` });

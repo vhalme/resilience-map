@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import cookie from '@fastify/cookie';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
+import { CSRF_HEADER } from '@resmap/shared';
 import type { z } from 'zod';
 import { CallbackQuery, LoginQuery, LogoutResponse, MeResponse, routes } from '../contracts.ts';
 import { challengeFor, randomVerifier, type OidcClient, type Tokens } from './oidc.ts';
@@ -55,7 +56,7 @@ export const LOGIN_COOKIE = '__Host-resmap_login';
  * site cannot add a custom header without a CORS preflight, which this API never grants;
  * with SameSite=Strict this is the CSRF defence (ADR 0016).
  */
-export const CSRF_HEADER = 'x-resmap-csrf';
+export { CSRF_HEADER };
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const LOGIN_TTL_MS = 10 * 60_000;

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { signedIn } from './auth.ts';
 
 // A tiny invented scenario in the real response shape: 4 weeks, one market, two buyers.
 const ID = '11111111-2222-4333-8444-555555555555';
@@ -118,6 +119,7 @@ const scenario = {
 };
 
 async function stub(page: Page) {
+  await signedIn(page);
   await page.route('**/api/scenarios', (r) => r.fulfill({ status: 201, json: scenario }));
   await page.route(`**/api/scenarios/${ID}`, (r) => r.fulfill({ json: scenario }));
 }
@@ -125,7 +127,10 @@ async function stub(page: Page) {
 test('runs a scenario, gives it an address, and follows the timeline', async ({ page }) => {
   await stub(page);
   await page.goto('/#/scenario');
+  const posted = page.waitForRequest((r) => r.method() === 'POST');
   await page.getByRole('button', { name: 'Run scenario' }).click();
+  // The session cookie alone may not change state: the CSRF header must come too (ADR 0016).
+  expect((await posted).headers()['x-resmap-csrf']).toBe('1');
   await expect(page).toHaveURL(new RegExp(`#/scenario/${ID}$`));
   await expect(page.getByText('Slovakia 80 kg/wk · loses 30% (traced to China)')).toBeVisible();
   await expect(page.getByText('China 100 kg/wk · stopped')).toBeVisible();

@@ -1,23 +1,12 @@
+import { Principal, ROLES, type Role } from '@resmap/shared';
 import { z } from 'zod';
+
+export { Principal, ROLES, type Role };
 
 /**
  * Who is calling (SPEC C5). Both ways in (session cookie, bearer token) end here, so routes
  * and tests see one shape whatever the client.
  */
-
-export const ROLES = ['analyst', 'admin', 'owner'] as const;
-export type Role = (typeof ROLES)[number];
-
-export const Principal = z.object({
-  userId: z.string().min(1),
-  name: z.string(),
-  /** The government body the user works for (ADR 0017); owners have none. */
-  tenant: z.string().min(1).nullable(),
-  /** The company an owner answers for (C4); analysts have none. */
-  organisation: z.string().min(1).nullable(),
-  roles: z.array(z.enum(ROLES)),
-});
-export type Principal = z.infer<typeof Principal>;
 
 /** Who may call a route: anyone, any logged-in user, or users with one of the roles. */
 export type Access = 'public' | 'authenticated' | readonly Role[];

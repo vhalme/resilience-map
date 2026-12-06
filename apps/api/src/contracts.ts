@@ -4,6 +4,7 @@ import {
   ImportsResponse,
   ImportsSeriesQuery,
   ImportsSeriesResponse,
+  LogoutResponse,
   MarketParams,
   QuantitySchema,
   EvidenceQuery,
@@ -41,6 +42,7 @@ export {
   ImportsResponse,
   ImportsSeriesQuery,
   ImportsSeriesResponse,
+  LogoutResponse,
   MarketParams,
 };
 
@@ -59,11 +61,6 @@ export const CallbackQuery = z.object({
   error_description: z.string().optional(),
   session_state: z.string().optional(),
   iss: z.string().optional(),
-});
-
-export const LogoutResponse = z.object({
-  /** Keycloak's logout page, which ends its session and returns to the app */
-  logoutUrl: z.url(),
 });
 
 /** Reads and runs scenarios: analysts, and admins (who are analysts of their tenant too). */

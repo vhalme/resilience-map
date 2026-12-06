@@ -118,3 +118,54 @@ main {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
+
+/* Signed-in user and sign-in screen (SPEC C5) */
+.user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.user .tenant {
+  color: var(--ink-muted);
+}
+
+.link-button {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: none;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.signin {
+  max-width: 36rem;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.link-button:focus-visible,
+.button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.signin .hint {
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+}
