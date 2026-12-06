@@ -227,6 +227,12 @@ Acceptance:
 - [ ] Both aggregators pass the shared protocol test vectors.
 - [ ] k suppression and the A/B contributor-set check are tested, including mismatches.
 - [ ] Unsigned or altered requests are refused by the owner client (test).
+- [ ] A correctly signed request naming an aggregator not on the pinned aggregator list is
+      refused by the owner client and by both aggregators (test vector, ADR 0020).
+- [ ] Only owners certified by B count; B certifies only against a valid, unused one-time
+      enrolment code (tests).
+- [ ] The API cannot reach either aggregator's database, and A and B cannot reach each
+      other's (test from inside the containers).
 - [ ] Every request, submission receipt and combination is in the audit log.
 
 ### C5. Identity, audit and monitoring

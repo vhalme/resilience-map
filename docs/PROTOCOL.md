@@ -1,8 +1,8 @@
 # Aggregation protocol, version 1
 
-The contract between the API, the owner client and the two aggregators (SPEC C4, ADR 0005).
-Aggregator A (TypeScript) and aggregator B (Kotlin) are independent implementations of
-this document; both must pass `protocol/test-vectors/v1.json`.
+The contract between the API, the owner client and the two aggregators (SPEC C4, ADRs 0005
+and 0020). Aggregator A (TypeScript) and aggregator B (Kotlin) are independent
+implementations of this document; both must pass `protocol/test-vectors/v1.json`.
 
 Roles and what each may learn:
 
@@ -13,6 +13,8 @@ Roles and what each may learn:
 | API, analyst | the combined total and the count, if count >= k | any value, who answered |
 
 Security assumes A and B do not collude. B also certifies owners (ADR 0005, decision 3).
+Who may be A and B is fixed by the **aggregator list** (section 3), which the API cannot
+change (ADR 0020, decision 6).
 
 ## 1. Parameters and encodings
 
@@ -43,19 +45,44 @@ A signature is Ed25519 (RFC 8032) over the UTF-8 bytes of
 
 The type prefix keeps a signature for one kind of object from being valid for another.
 
-## 3. Keys
+## 3. Keys and the aggregator list
 
 | Key | Type | Held by | Used for |
 | --- | --- | --- | --- |
-| Government signing key | Ed25519 | API | requests, invitations |
+| Government signing key, per tenant | Ed25519 | API | requests, invitations |
 | Aggregator HPKE key, per party | X25519 | A, B | receiving shares |
 | Aggregator signing key, per party | Ed25519 | A, B | receipts, results |
+| Aggregator peer key, per party | X25519 | A, B | deriving `K_AB` |
 | Certification key | Ed25519 | B | owner certificates |
-| Owner signing key | Ed25519 | owner client | submissions |
-| Fingerprint key `K_AB` | 32 random bytes | A and B only | contributor fingerprint |
+| Owner signing key | Ed25519 | owner client | enrolments, submissions |
 
-Public keys are distributed out of band in the PoC (configuration). The owner client pins
-the government key; both aggregators pin the government and certification keys.
+### Aggregator list
+
+```
+{ "type": "aggregator_list", "v": "1", "issued_at",
+  "aggregators": {
+    "A": { "operator", "hpke_pub", "hpke_kid", "sign_pub", "sign_kid", "peer_pub" },
+    "B": { "operator", "hpke_pub", "hpke_kid", "sign_pub", "sign_kid", "peer_pub" } },
+  "certification": { "pub", "kid" } }
+```
+
+The owner client and both aggregators pin the list. In the PoC it is configuration,
+distributed out of band; in production it is a trust list signed by a body independent of
+the requesting ministries (ADR 0020). The owner client also pins the government key of
+each tenant it answers; each aggregator pins the government keys of the tenants it serves.
+
+### Fingerprint key `K_AB`
+
+Derived per request by A and B, never sent:
+
+```
+shared = X25519(own peer private key, other party's peer_pub)      (RFC 7748)
+         abort if shared is all zero bytes
+K_AB   = HKDF-SHA256(salt = empty, ikm = shared,
+                     info = UTF-8 "resmap/v1/owners-key\n" + request_id, length = 32)
+```
+
+X25519 is symmetric, so A and B obtain the same key. The API holds neither peer key.
 
 ## 4. Messages
 
@@ -77,6 +104,17 @@ the government key; both aggregators pin the government and certification keys.
 ```
 
 Who was invited is not shown to owners; an aggregator accepts submissions only from them.
+
+### Enrolment (owner -> B)
+
+```
+{ "type": "enrolment", "v": "1", "owner_id", "owner_pub", "owner_kid", "code",
+  "requested_at", "signature" }                          signed by the owner key itself
+```
+
+`code` is the one-time enrolment code B's operator gave the owner out of band: 20 random
+bytes, base32 (RFC 4648, no padding), so a plain SHA-256 of it is safe to store. The
+signature proves the owner holds the private key.
 
 ### Certificate (B -> owner, embedded in every submission)
 
@@ -127,11 +165,38 @@ moved anywhere else fails to decrypt.
 Including the submission id catches A and B having counted different versions of one
 owner's answer, whose shares would not add up.
 
-## 5. Aggregator behaviour
+## 5. Checks
 
-On a submission, in this order; the first failure rejects it with the code given:
+### 5.1 Owner client, before showing a request
 
-1. A signed request is known for `request_id`, the invitation too: `unknown_request`.
+1. The request verifies with the pinned government key of its issuer: `request_signature`.
+2. For A and B, `hpke_pub` and `hpke_kid` equal the aggregator list's: `unlisted_aggregator`.
+
+The client shows the legal basis, the issuer and what will be published only after both.
+
+### 5.2 Aggregator, before taking a request
+
+1. The request verifies with the government key of a tenant this aggregator serves:
+   `request_signature`.
+2. Its aggregators are exactly the listed ones (as 5.1 step 2), so this party is named and
+   so is its listed peer: `unlisted_aggregator`.
+3. The invitation verifies with the same key and names the same `request_id`:
+   `invitation_signature`.
+
+A request that fails is not taken; the aggregator logs the code.
+
+### 5.3 B, on an enrolment
+
+The code exists for this `owner_id`, is unused and unexpired; `owner_kid` matches
+`owner_pub`; the enrolment verifies with `owner_pub`. On success B marks the code used and
+returns a certificate valid for one year. Every failure gives the same code,
+`enrolment_refused`, so the response does not say which owner ids have codes.
+
+### 5.4 Aggregator, on a submission
+
+In this order; the first failure rejects it with the code given:
+
+1. A taken request is known for `request_id`, the invitation too: `unknown_request`.
 2. `party` is this aggregator: `wrong_party`.
 3. Received before the request's deadline (aggregator clock): `late`.
 4. The certificate verifies with the certification key: `certificate_signature`.
@@ -146,7 +211,9 @@ Then it stores the share, replacing any earlier submission from the same owner f
 same request, and returns a receipt. Shares are uniformly random on their own; storing them
 reveals nothing about a value, but they are kept only until the result is computed.
 
-After the deadline: `sum` = the stored shares added mod p, `count` = number of owners.
+After the deadline: `sum` = the stored shares added mod p, `count` = number of owners, and
+`owners_mac` under the request's `K_AB`. The result is signed and posted to the API, then
+the shares are deleted.
 
 ## 6. Combination (API)
 
@@ -158,11 +225,29 @@ After the deadline: `sum` = the stored shares added mod p, `count` = number of o
    some input was out of range (no range proofs, ADR 0005).
 5. Otherwise the value is `total / scale`, an exact decimal.
 
-## 7. Test vectors
+## 7. Transport (HTTP, JSON bodies)
+
+Both aggregators serve the same interface to owners, over TLS in production:
+
+| Route | Party | Body | Responses |
+| --- | --- | --- | --- |
+| `POST /v1/submissions` | A, B | Submission | 200 Receipt; 422 `{ "code" }` (5.4) |
+| `POST /v1/enrolments` | B | Enrolment | 200 Certificate; 422 `{ "code": "enrolment_refused" }`; 429 |
+| `GET /v1/health` | A, B | | 200 |
+
+Aggregators call the API (ADR 0020 decision 1), with a client-credentials token whose
+principal has the role `aggregator`:
+
+| Route | Body | Responses |
+| --- | --- | --- |
+| `GET /api/aggregation/requests` | | 200 `{ "items": [{ "request", "invitation" }] }`: requests whose deadline has not passed, or whose result from this party is missing |
+| `POST /api/aggregation/results` | Result | 202; 409 if this party already posted one; 422 if it does not verify |
+
+## 8. Test vectors
 
 `protocol/test-vectors/v1.json` is generated deterministically by
-`pnpm --filter @resmap/crypto vectors` from fixed seeds: keys, a request, an invitation,
-certificates, submissions with fixed share randomness and fixed HPKE ephemeral keys, the
-expected decrypted shares, results and combination, and negative cases with the expected
-rejection code. CI regenerates the file and fails if it changes. Both aggregators' test
-suites read it.
+`pnpm --filter @resmap/crypto vectors` from fixed seeds: keys, the aggregator list, a
+request, an invitation, certificates, submissions with fixed share randomness and fixed
+HPKE ephemeral keys, the expected `K_AB`, decrypted shares, results and combination, and
+negative cases with the expected code: for submissions (5.4) and for requests (5.1, 5.2).
+CI regenerates the file and fails if it changes. Both aggregators' test suites read it.

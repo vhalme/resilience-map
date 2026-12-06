@@ -56,6 +56,10 @@ sum cannot wrap. Protocol details: `docs/PROTOCOL.md`.
   answered (they check signatures); hiding that from them too would need anonymous
   credentials, the next step if participation itself is sensitive. If aggregator A and the
   API are run by the same organisation, that organisation learns participation through A.
+  How A and B obtain the key (derived per request, never sent) is ADR 0020 decision 5.
+
+Who may act as an aggregator, and how the owner client knows the request names the right
+ones, is ADR 0020 (decision 6: a pinned aggregator list the API cannot change).
 
 ## Consequences
 - Security holds as long as A and B don't collude (the standard two-server assumption).
@@ -76,3 +80,6 @@ sum cannot wrap. Protocol details: `docs/PROTOCOL.md`.
   attestation; noted as the production alternative.
 - Full MPC framework (e.g. MP-SPDZ, Sharemind): overkill for sums; a PoC should show the
   idea in readable code.
+- IETF DAP (draft-ietf-ppm-dap) with Prio3: the standardised form of the same two-server
+  model, with a validity proof per input. Still a draft; the production path for the
+  cryptographic core (ADR 0020).

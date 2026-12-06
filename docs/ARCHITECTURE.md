@@ -109,10 +109,14 @@ observation (append-only)  +  outbox row (event)
   simulated in memory in `packages/domain` (ADR 0004).
 - **Request signing**: the API signs requests with a government key (Ed25519); the owner
   client refuses unsigned or altered requests and shows the legal basis.
-- **Submissions**: per aggregator, one encrypted share + the owner's signature over
-  (request id, share commitment, timestamp). Aggregators verify signatures and reject
-  duplicates per owner (one answer per owner per request; a resubmission replaces it).
-- **Combination**: API fetches `{sum, count}` from both aggregators, checks counts match and
+- **Submissions**: per aggregator, one HPKE-encrypted share, signed by the owner's
+  certified key (PROTOCOL.md 4). One answer per owner per request; a resubmission replaces
+  it.
+- **Aggregators** (ADR 0020): owners send straight to each aggregator; aggregators poll the
+  API for requests and post signed results, so the API never sees a submission. Each has
+  its own Postgres on its own network. B certifies owner keys against one-time enrolment
+  codes. Owner client and aggregators pin an aggregator list the API cannot change.
+- **Combination**: API receives `{sum, count}` from both aggregators, checks counts match and
   `count >= k`, combines `sum = (sumA + sumB) mod p`, rescales, stores with provenance and
   audit. Below k: "suppressed".
 - **Audit log**: append-only table; each row holds the hash of the previous row

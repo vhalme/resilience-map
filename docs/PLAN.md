@@ -90,10 +90,22 @@ seals as the production answer); keyed contributor fingerprint shared by A and B
 
 ## Phase 5 - Aggregators (parallel sessions possible)
 
-- [ ] aggregator-a (Node) passes test vectors; signature checks, latest-per-owner, sum
-- [ ] aggregator-b (Kotlin, Spring Boot, Gradle) passes the same vectors; CI job
-- [ ] API combination with count / owners_hash checks and k suppression; tests: no route
-      returns individual answers
+Decisions: ADR 0020 (topology, separate databases, enrolment codes, `K_AB` derived per
+request, pinned aggregator list), ADR 0007 accepted (Kotlin, Bouncy Castle).
+
+- [x] Docs: ADR 0020, ADR 0007 accepted, PROTOCOL.md (aggregator list, `K_AB`,
+      enrolment, checks 5.1-5.4, HTTP interface)
+- [ ] `packages/crypto`: aggregator list checks, `K_AB` derivation, enrolment; vectors
+      regenerated with request negatives
+- [ ] API: `aggregator` role and service accounts; `GET /api/aggregation/requests`,
+      `POST /api/aggregation/results`; combination with k suppression, stored and audited;
+      tests: no route returns individual answers
+- [ ] aggregator-a (Node): own Postgres and network, polling, submissions, receipts,
+      result after the deadline, shares deleted; passes the vectors
+- [ ] aggregator-b (Kotlin, Spring Boot, Gradle, Bouncy Castle): the same plus enrolment
+      and certification, codes CLI, Flyway; passes the vectors; CI job
+- [ ] Compose: two aggregator databases on separate networks; reachability test;
+      dashboards and alerts for the aggregators
 
 ## Phase 6 - Owner client (Electron)
 
