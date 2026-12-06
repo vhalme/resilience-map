@@ -1,11 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fromB64url } from '../src/encoding.ts';
+import { b64url, fromB64url } from '../src/encoding.ts';
 import { mod, P } from '../src/field.ts';
 import {
   acceptSubmission,
+  checkRequestForAggregator,
+  checkRequestForOwner,
   combine,
+  deriveKAB,
+  enrolmentCodeHash,
   makeResult,
+  normaliseEnrolmentCode,
+  verifyEnrolment,
+  type AggregatorList,
+  type Enrolment,
   scaleValue,
   signRequest,
   unscale,
@@ -30,16 +38,31 @@ const tv = JSON.parse(file) as {
   keys: {
     government: { seed: string; public: string };
     certification: { public: string };
-    aggregators: Record<Party, { hpke_private: string; sign_seed: string; sign_public: string }>;
-    k_ab: string;
+    aggregators: Record<
+      Party,
+      { hpke_private: string; sign_seed: string; sign_public: string; peer_private: string }
+    >;
   };
+  aggregator_list: AggregatorList;
   request: Request;
   invitation: Invitation;
+  request_cases: {
+    name: string;
+    request: Request;
+    invitation: Invitation;
+    expected: { owner: string; aggregator: string };
+  }[];
+  enrolment: {
+    code: string;
+    code_hash: string;
+    cases: { name: string; enrolment: Enrolment; valid: boolean }[];
+  };
   submissions: ({ label: string; owner_id: string; received_at: string } & Record<
     Party,
     Submission
   >)[];
   expected: {
+    k_ab: string;
     shares: Record<Party, { label: string; share: string }[]>;
     results: Record<Party, Result>;
     combined: { status: string; total: string; value: string; count: number };
@@ -94,7 +117,7 @@ describe('test vectors (PROTOCOL.md 7)', () => {
         requestId: tv.request.request_id,
         party,
         latest: [...latest.values()],
-        kAB: fromB64url(tv.keys.k_ab),
+        kAB: fromB64url(tv.expected.k_ab),
         computedAt: tv.expected.results[party].computed_at,
         key: signingKeyFromSeed(fromB64url(tv.keys.aggregators[party].sign_seed)),
       });
@@ -122,6 +145,64 @@ describe('test vectors (PROTOCOL.md 7)', () => {
   it.each(tv.negative.map((n) => [n.name, n] as const))('refuses: %s', async (_, n) => {
     const a = await acceptSubmission(n.submission, ctx(n.party, n.received_at));
     expect(a).toEqual({ ok: false, code: n.expected });
+  });
+});
+
+describe('fingerprint key K_AB (PROTOCOL.md 3)', () => {
+  const peer = (p: Party) => fromB64url(tv.keys.aggregators[p].peer_private);
+  const listedPeer = (p: Party) => fromB64url(tv.aggregator_list.aggregators[p].peer_pub);
+
+  it('A and B derive the expected key from their own key and the listed peer key', () => {
+    const id = tv.request.request_id;
+    expect(b64url(deriveKAB(peer('A'), listedPeer('B'), id))).toBe(tv.expected.k_ab);
+    expect(b64url(deriveKAB(peer('B'), listedPeer('A'), id))).toBe(tv.expected.k_ab);
+  });
+
+  it('gives every request its own key', () => {
+    const other = deriveKAB(peer('A'), listedPeer('B'), '00000000-0000-4000-8000-000000000000');
+    expect(b64url(other)).not.toBe(tv.expected.k_ab);
+  });
+
+  it('refuses a low-order peer key (all-zero shared secret)', () => {
+    expect(() => deriveKAB(peer('A'), new Uint8Array(32), tv.request.request_id)).toThrow();
+  });
+});
+
+describe('request checks against the aggregator list (PROTOCOL.md 5.1, 5.2)', () => {
+  const government = fromB64url(tv.keys.government.public);
+  it.each(tv.request_cases.map((c) => [c.name, c] as const))('%s', (_, c) => {
+    const owner = checkRequestForOwner(c.request, government, tv.aggregator_list);
+    const aggregator = checkRequestForAggregator(
+      c.request,
+      c.invitation,
+      [government],
+      tv.aggregator_list,
+    );
+    expect(owner.ok ? 'ok' : owner.code).toBe(c.expected.owner);
+    expect(aggregator.ok ? 'ok' : aggregator.code).toBe(c.expected.aggregator);
+  });
+
+  it('an aggregator serving no tenant takes no request', () => {
+    const r = checkRequestForAggregator(tv.request, tv.invitation, [], tv.aggregator_list);
+    expect(r).toEqual({ ok: false, code: 'request_signature' });
+  });
+});
+
+describe('enrolment (PROTOCOL.md 5.3)', () => {
+  it.each(tv.enrolment.cases.map((c) => [c.name, c] as const))('%s', (_, c) => {
+    expect(verifyEnrolment(c.enrolment)).toBe(c.valid);
+  });
+
+  it('B stores the code as its hash', () => {
+    expect(enrolmentCodeHash(tv.enrolment.code)).toBe(tv.enrolment.code_hash);
+  });
+
+  it('accepts a code typed with spaces, dashes and in lower case', () => {
+    const typed = tv.enrolment.code
+      .toLowerCase()
+      .replace(/(.{4})/g, '$1-')
+      .replace(/-$/, ' ');
+    expect(normaliseEnrolmentCode(typed)).toBe(tv.enrolment.code);
   });
 });
 

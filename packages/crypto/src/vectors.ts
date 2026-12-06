@@ -1,5 +1,5 @@
 import { sha256 } from '@noble/hashes/sha2.js';
-import { b64url, hex, utf8 } from './encoding.ts';
+import { b64url, base32, hex, utf8 } from './encoding.ts';
 import { P, toBytes8 } from './field.ts';
 import { hpkeKeyPairFromIkm, seal } from './hpke.ts';
 import {
@@ -7,18 +7,25 @@ import {
   certify,
   combine,
   createSubmissions,
+  deriveKAB,
+  enrolmentCodeHash,
   makeResult,
+  peerKeyPairFromSecret,
   scaleValue,
   shareAad,
   SHARE_INFO,
+  signEnrolment,
   signInvitation,
   signRequest,
+  type AggregatorList,
+  type Enrolment,
+  type Invitation,
   type Party,
   type Request,
   type Result,
   type Submission,
 } from './protocol.ts';
-import { sign, signingKeyFromSeed } from './sign.ts';
+import { kidOf, sign, signingKeyFromSeed } from './sign.ts';
 
 /**
  * Builds protocol/test-vectors/v1.json (PROTOCOL.md 7). Every key and every random choice
@@ -53,35 +60,60 @@ export async function buildVectors() {
     B: await hpkeKeyPairFromIkm(seed('hpke-B')),
   };
   const signing = { A: signingKeyFromSeed(seed('sign-A')), B: signingKeyFromSeed(seed('sign-B')) };
-  const kAB = seed('k-AB');
+  const peer = {
+    A: peerKeyPairFromSecret(seed('peer-A')),
+    B: peerKeyPairFromSecret(seed('peer-B')),
+  };
+  const listed = (party: Party) => ({
+    hpke_pub: b64url(hpke[party].public),
+    hpke_kid: kidOf(hpke[party].public),
+  });
 
-  const request = signRequest(
-    {
-      request_id: uuid('request'),
-      question: 'Gallium held in stock at your German sites',
-      field: 'stock',
-      unit: 'kg',
-      scale: '1000',
-      max_value: '100000',
-      k_min: '5',
-      legal_basis: 'voluntary',
-      target_group: 'group:DE:gallium:semiconductors',
-      issued_at: '2026-12-06T09:00:00.000Z',
-      deadline: '2026-12-20T00:00:00.000Z',
-      issuer: { organisation: 'Demo economy ministry (synthetic)', kid: government.kid },
-      aggregators: {
-        A: {
-          hpke_pub: b64url(hpke.A.public),
-          hpke_kid: b64url(sha256(hpke.A.public).slice(0, 16)),
-        },
-        B: {
-          hpke_pub: b64url(hpke.B.public),
-          hpke_kid: b64url(sha256(hpke.B.public).slice(0, 16)),
-        },
+  const aggregatorList: AggregatorList = {
+    type: 'aggregator_list',
+    v: '1',
+    issued_at: '2026-12-01T00:00:00.000Z',
+    aggregators: {
+      A: {
+        operator: 'Demo platform operator (synthetic)',
+        ...listed('A'),
+        sign_pub: b64url(signing.A.public),
+        sign_kid: signing.A.kid,
+        peer_pub: b64url(peer.A.public),
+      },
+      B: {
+        operator: 'Demo statistical office (synthetic)',
+        ...listed('B'),
+        sign_pub: b64url(signing.B.public),
+        sign_kid: signing.B.kid,
+        peer_pub: b64url(peer.B.public),
       },
     },
-    government,
-  );
+    certification: { pub: b64url(certification.public), kid: certification.kid },
+  };
+
+  const requestFields = {
+    request_id: uuid('request'),
+    question: 'Gallium held in stock at your German sites',
+    field: 'stock',
+    unit: 'kg',
+    scale: '1000',
+    max_value: '100000',
+    k_min: '5',
+    legal_basis: 'voluntary',
+    target_group: 'group:DE:gallium:semiconductors',
+    issued_at: '2026-12-06T09:00:00.000Z',
+    deadline: '2026-12-20T00:00:00.000Z',
+    issuer: { organisation: 'Demo economy ministry (synthetic)', kid: government.kid },
+    aggregators: { A: listed('A'), B: listed('B') },
+  };
+  const request = signRequest(requestFields, government);
+
+  // Both parties derive the same K_AB from their own peer key and the other's listed one
+  const kAB = deriveKAB(peer.A.private, peer.B.public, request.request_id);
+  if (hex(kAB) !== hex(deriveKAB(peer.B.private, peer.A.public, request.request_id)))
+    throw new Error('A and B derive different K_AB');
+
   const invitation = signInvitation(
     request.request_id,
     OWNERS.map((o) => o.id),
@@ -293,6 +325,94 @@ export async function buildVectors() {
     },
   ];
 
+  // Requests the owner client (5.1) and the aggregators (5.2) must refuse
+  const rogue = await hpkeKeyPairFromIkm(seed('hpke-rogue'));
+  const rogueA = { hpke_pub: b64url(rogue.public), hpke_kid: kidOf(rogue.public) };
+  const otherGovernment = signingKeyFromSeed(seed('unknown-government'));
+  const ok = { owner: 'ok', aggregator: 'ok' };
+  const requestCases: {
+    name: string;
+    request: Request;
+    invitation: Invitation;
+    expected: { owner: string; aggregator: string };
+  }[] = [
+    { name: 'the vector request', request, invitation, expected: ok },
+    {
+      name: 'correctly signed, but naming an aggregator not on the list',
+      request: signRequest(
+        { ...requestFields, aggregators: { A: rogueA, B: listed('B') } },
+        government,
+      ),
+      invitation,
+      expected: { owner: 'unlisted_aggregator', aggregator: 'unlisted_aggregator' },
+    },
+    {
+      name: 'correctly signed, with A and B swapped',
+      request: signRequest(
+        { ...requestFields, aggregators: { A: listed('B'), B: listed('A') } },
+        government,
+      ),
+      invitation,
+      expected: { owner: 'unlisted_aggregator', aggregator: 'unlisted_aggregator' },
+    },
+    {
+      name: 'altered after signing (lower k)',
+      request: { ...request, k_min: '1' },
+      invitation,
+      expected: { owner: 'request_signature', aggregator: 'request_signature' },
+    },
+    {
+      name: 'signed by a government key nobody pinned',
+      request: signRequest(
+        { ...requestFields, issuer: { ...requestFields.issuer, kid: otherGovernment.kid } },
+        otherGovernment,
+      ),
+      invitation,
+      expected: { owner: 'request_signature', aggregator: 'request_signature' },
+    },
+    {
+      name: 'invitation with an extra owner added after signing',
+      request,
+      invitation: { ...invitation, owner_ids: [...invitation.owner_ids, notInvited].sort() },
+      expected: { owner: 'ok', aggregator: 'invitation_signature' },
+    },
+    {
+      name: 'invitation for another request',
+      request,
+      invitation: signInvitation(uuid('other-request'), invitation.owner_ids, government),
+      expected: { owner: 'ok', aggregator: 'invitation_signature' },
+    },
+  ];
+
+  // Enrolment (5.3): a code from B's operator, and what B must accept or refuse
+  const code = base32(seed('enrolment-code').slice(0, 20));
+  const enrolment = signEnrolment(
+    { owner_id: id1, code, requested_at: '2026-12-01T10:00:00.000Z' },
+    ownerKeys.get(id1)!,
+  );
+  const enrolments = [
+    { name: 'valid', enrolment, valid: true },
+    {
+      name: 'signed by another key than the one it names',
+      enrolment: sign<Enrolment>('enrolment', enrolment, ownerKeys.get('synthetic:owner-2')!),
+      valid: false,
+    },
+    {
+      name: 'owner_kid does not match owner_pub',
+      enrolment: sign<Enrolment>(
+        'enrolment',
+        { ...enrolment, owner_kid: ownerKeys.get('synthetic:owner-2')!.kid },
+        ownerKeys.get(id1)!,
+      ),
+      valid: false,
+    },
+    {
+      name: 'altered after signing (other owner)',
+      enrolment: { ...enrolment, owner_id: 'synthetic:owner-2' },
+      valid: false,
+    },
+  ];
+
   return {
     _about:
       'Aggregation protocol v1 test vectors (docs/PROTOCOL.md). Generated by `pnpm --filter @resmap/crypto vectors`; do not edit. All keys are test keys derived from public labels.',
@@ -322,20 +442,27 @@ export async function buildVectors() {
           hpke_public: b64url(hpke.A.public),
           sign_seed: b64url(seed('sign-A')),
           sign_public: b64url(signing.A.public),
+          peer_private: b64url(peer.A.private),
+          peer_public: b64url(peer.A.public),
         },
         B: {
           hpke_private: b64url(hpke.B.private),
           hpke_public: b64url(hpke.B.public),
           sign_seed: b64url(seed('sign-B')),
           sign_public: b64url(signing.B.public),
+          peer_private: b64url(peer.B.private),
+          peer_public: b64url(peer.B.public),
         },
       },
-      k_ab: b64url(kAB),
     },
+    aggregator_list: aggregatorList,
     request,
     invitation,
+    request_cases: requestCases,
+    enrolment: { code, code_hash: enrolmentCodeHash(code), cases: enrolments },
     submissions: submissions.map((s) => ({ ...s, received_at: received })),
     expected: {
+      k_ab: b64url(kAB),
       shares: expectedShares,
       results,
       combined: { ...combined, total: combined.total.toString() },

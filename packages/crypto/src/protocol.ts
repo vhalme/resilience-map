@@ -1,10 +1,12 @@
+import { x25519 } from '@noble/curves/ed25519.js';
+import { hkdf } from '@noble/hashes/hkdf.js';
 import { hmac } from '@noble/hashes/hmac.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { canonical } from './canonical.ts';
 import { b64url, fromB64url, utf8 } from './encoding.ts';
 import { fromBytes8, mod, P, parseUint, split, sum, toBytes8 } from './field.ts';
 import { open, seal } from './hpke.ts';
-import { sign, verify, type SigningKey } from './sign.ts';
+import { kidOf, sign, verify, type SigningKey } from './sign.ts';
 
 /**
  * The aggregation protocol, version 1 (docs/PROTOCOL.md). Pure functions over messages;
@@ -134,6 +136,134 @@ export function signInvitation(
     },
     government,
   );
+}
+
+// ---- The aggregator list (ADR 0020 decision 6) --------------------------------------
+
+export interface AggregatorEntry {
+  operator: string;
+  hpke_pub: string;
+  hpke_kid: string;
+  sign_pub: string;
+  sign_kid: string;
+  peer_pub: string;
+}
+
+/** Who A and B are. Pinned by the owner client and both aggregators; the API can't change it. */
+export interface AggregatorList {
+  type: 'aggregator_list';
+  v: '1';
+  issued_at: string;
+  aggregators: Record<Party, AggregatorEntry>;
+  certification: { pub: string; kid: string };
+}
+
+export type RequestCode = 'request_signature' | 'unlisted_aggregator' | 'invitation_signature';
+export type RequestCheck = { ok: true } | { ok: false; code: RequestCode };
+
+/** The request names exactly the listed A and B: no other key, no extra party. */
+export function namesListedAggregators(r: Request, list: AggregatorList): boolean {
+  const named = Object.keys(r.aggregators ?? {}).sort();
+  if (named.join() !== PARTIES.join()) return false;
+  return PARTIES.every(
+    (p) =>
+      r.aggregators[p].hpke_pub === list.aggregators[p].hpke_pub &&
+      r.aggregators[p].hpke_kid === list.aggregators[p].hpke_kid,
+  );
+}
+
+/** PROTOCOL.md 5.1: what the owner client checks before showing a request. */
+export function checkRequestForOwner(
+  r: Request,
+  governmentPub: Uint8Array,
+  list: AggregatorList,
+): RequestCheck {
+  if (!verifyRequest(r, governmentPub)) return { ok: false, code: 'request_signature' };
+  if (!namesListedAggregators(r, list)) return { ok: false, code: 'unlisted_aggregator' };
+  return { ok: true };
+}
+
+/**
+ * PROTOCOL.md 5.2: whether an aggregator takes a request. `governmentPubs` are the keys of
+ * the tenants this aggregator serves; the invitation must be signed by the same one.
+ */
+export function checkRequestForAggregator(
+  r: Request,
+  invitation: Invitation,
+  governmentPubs: readonly Uint8Array[],
+  list: AggregatorList,
+): RequestCheck {
+  const pub = governmentPubs.find((k) => verifyRequest(r, k));
+  if (!pub) return { ok: false, code: 'request_signature' };
+  if (!namesListedAggregators(r, list)) return { ok: false, code: 'unlisted_aggregator' };
+  if (
+    invitation.type !== 'invitation' ||
+    invitation.v !== '1' ||
+    invitation.request_id !== r.request_id ||
+    !verify('invitation', { ...invitation }, pub)
+  )
+    return { ok: false, code: 'invitation_signature' };
+  return { ok: true };
+}
+
+// ---- Enrolment (owner -> B, ADR 0020 decision 3) ------------------------------------
+
+export interface Enrolment {
+  type: 'enrolment';
+  v: '1';
+  owner_id: string;
+  owner_pub: string;
+  owner_kid: string;
+  code: string;
+  requested_at: string;
+  signature: string;
+}
+
+/** An enrolment code: 20 random bytes in base32, 32 characters (PROTOCOL.md 4). */
+export const ENROLMENT_CODE = /^[A-Z2-7]{32}$/;
+
+/** What B stores instead of the code. Codes carry 160 random bits, so a plain hash is safe. */
+export const enrolmentCodeHash = (code: string): string => b64url(sha256(utf8(code)));
+
+/** The owner client's form of a code as typed: upper case, without spaces or dashes. */
+export const normaliseEnrolmentCode = (typed: string): string =>
+  typed.replace(/[\s-]/g, '').toUpperCase();
+
+export function signEnrolment(
+  e: { owner_id: string; code: string; requested_at: string },
+  ownerKey: SigningKey,
+): Enrolment {
+  if (!OWNER_ID.test(e.owner_id)) throw new Error(`bad owner id: ${e.owner_id}`);
+  if (!ENROLMENT_CODE.test(e.code)) throw new Error('enrolment code is not 32 base32 characters');
+  return sign<Omit<Enrolment, 'signature'>>(
+    'enrolment',
+    {
+      type: 'enrolment',
+      v: '1',
+      owner_id: e.owner_id,
+      owner_pub: b64url(ownerKey.public),
+      owner_kid: ownerKey.kid,
+      code: e.code,
+      requested_at: e.requested_at,
+    },
+    ownerKey,
+  );
+}
+
+/**
+ * The parts of PROTOCOL.md 5.3 that need no storage: well formed, the kid matches the key,
+ * and the owner holds the key. B then checks the code against its own records.
+ */
+export function verifyEnrolment(e: Enrolment): boolean {
+  if (e.type !== 'enrolment' || e.v !== '1') return false;
+  if (!OWNER_ID.test(e.owner_id) || !ENROLMENT_CODE.test(e.code)) return false;
+  let pub: Uint8Array;
+  try {
+    pub = fromB64url(e.owner_pub);
+  } catch {
+    return false;
+  }
+  return pub.length === 32 && kidOf(pub) === e.owner_kid && verify('enrolment', { ...e }, pub);
 }
 
 // ---- Certificates (aggregator B) ----------------------------------------------------
@@ -341,6 +471,35 @@ export function signReceipt(
 }
 
 // ---- Results (aggregators) ----------------------------------------------------------
+
+/** An aggregator's X25519 peer key (PROTOCOL.md 3): raw 32-byte private and public keys. */
+export interface PeerKeyPair {
+  private: Uint8Array;
+  public: Uint8Array;
+}
+
+export function peerKeyPairFromSecret(secret: Uint8Array): PeerKeyPair {
+  if (secret.length !== 32) throw new Error('X25519 private key must be 32 bytes');
+  return { private: secret, public: x25519.getPublicKey(secret) };
+}
+
+export const randomPeerKeyPair = (): PeerKeyPair =>
+  peerKeyPairFromSecret(crypto.getRandomValues(new Uint8Array(32)));
+
+/**
+ * Derives the request's fingerprint key `K_AB` from this party's peer private key and the
+ * other party's listed peer public key (PROTOCOL.md 3, ADR 0020 decision 5). X25519 is
+ * symmetric, so A and B get the same key without ever sending it.
+ */
+export function deriveKAB(
+  ownPeerPrivate: Uint8Array,
+  otherPeerPublic: Uint8Array,
+  requestId: string,
+): Uint8Array {
+  const shared = x25519.getSharedSecret(ownPeerPrivate, otherPeerPublic);
+  if (shared.every((b) => b === 0)) throw new Error('peer key gives an all-zero secret');
+  return hkdf(sha256, shared, new Uint8Array(0), utf8(`resmap/v1/owners-key\n${requestId}`), 32);
+}
 
 /**
  * Keyed fingerprint of the counted contributors (PROTOCOL.md 4, ADR 0005 decision 4).

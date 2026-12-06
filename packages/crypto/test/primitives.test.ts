@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { ed25519 } from '@noble/curves/ed25519.js';
+import { ed25519, x25519 } from '@noble/curves/ed25519.js';
+import { hkdf } from '@noble/hashes/hkdf.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 import { describe, expect, it } from 'vitest';
 import { canonical } from '../src/canonical.ts';
-import { fromHex, hex, utf8 } from '../src/encoding.ts';
+import { base32, fromHex, hex, utf8 } from '../src/encoding.ts';
 import { fromBytes8, mod, P, randomElement, split, sum, toBytes8 } from '../src/field.ts';
 import { hpkeKeyPairFromIkm, open, seal } from '../src/hpke.ts';
 import { sign, signingKeyFromSeed, verify } from '../src/sign.ts';
@@ -142,4 +144,48 @@ describe('signed objects (PROTOCOL.md 2)', () => {
     const o = sign('request', { request_id: 'r1' }, key);
     expect(verify('request', o, signingKeyFromSeed(new Uint8Array(32).fill(8)).public)).toBe(false);
   });
+});
+
+describe('X25519 (RFC 7748, section 6.1), used for K_AB', () => {
+  const alice = fromHex('77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a');
+  const bob = fromHex('5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb');
+  it('matches the RFC public keys and shared secret, in both directions', () => {
+    expect(hex(x25519.getPublicKey(alice))).toBe(
+      '8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a',
+    );
+    expect(hex(x25519.getPublicKey(bob))).toBe(
+      'de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f',
+    );
+    const shared = '4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742';
+    expect(hex(x25519.getSharedSecret(alice, x25519.getPublicKey(bob)))).toBe(shared);
+    expect(hex(x25519.getSharedSecret(bob, x25519.getPublicKey(alice)))).toBe(shared);
+  });
+});
+
+describe('HKDF-SHA256 (RFC 5869, appendix A), used for K_AB', () => {
+  const ikm = new Uint8Array(22).fill(0x0b);
+  it('test case 1', () => {
+    const salt = fromHex('000102030405060708090a0b0c');
+    const info = fromHex('f0f1f2f3f4f5f6f7f8f9');
+    expect(hex(hkdf(sha256, ikm, salt, info, 42))).toBe(
+      '3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865',
+    );
+  });
+  it('test case 3: empty salt and info, as PROTOCOL.md 3 uses', () => {
+    expect(hex(hkdf(sha256, ikm, new Uint8Array(0), new Uint8Array(0), 42))).toBe(
+      '8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d9d201395faa4b61a96c8',
+    );
+  });
+});
+
+describe('base32 (RFC 4648, section 10, without padding)', () => {
+  it.each([
+    ['', ''],
+    ['f', 'MY'],
+    ['fo', 'MZXQ'],
+    ['foo', 'MZXW6'],
+    ['foob', 'MZXW6YQ'],
+    ['fooba', 'MZXW6YTB'],
+    ['foobar', 'MZXW6YTBOI'],
+  ])('%j -> %s', (input, out) => expect(base32(utf8(input))).toBe(out));
 });

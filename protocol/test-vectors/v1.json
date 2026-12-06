@@ -25,16 +25,46 @@
         "hpke_private": "IXzvW4vxnHzL5MEE0L7Gnk_wuJ80Mkge66U1jvHBTiI",
         "hpke_public": "_BffZriJq82aPeMd9uQdJRaIeH6GZEMXwBmrEno3dh4",
         "sign_seed": "ZaKcxNsgW4vlptQmuD4g6DzOuFymYaz1StWEplhn-1A",
-        "sign_public": "w0i0bFhz1HALSs-2eQU6Js_OZatHDWVAASHN85PgJ4U"
+        "sign_public": "w0i0bFhz1HALSs-2eQU6Js_OZatHDWVAASHN85PgJ4U",
+        "peer_private": "zwuCwTCpiqlB6XCU3dvzh2toK-FmTbpOIkQ7RJMEPtM",
+        "peer_public": "pn5-HiP-zP7NUTIPkgUhFx195Qvy_dmkcOrvwKRmpks"
       },
       "B": {
         "hpke_private": "DCsKxaEWdqhI918UhDycB52Jt8yhbYd64Sg5oweptKE",
         "hpke_public": "1JUVd0x7QhS-jFvdMe8DY1zlPzi5WwdZYXhQ9dvcKV4",
         "sign_seed": "l1njFHoovmH5X9st3k0INRpfsUI8varmJIsy9sdmxOs",
-        "sign_public": "bf_GdjUlySZ9KItAG_3E-EnTpOYvRfk6mtDP-XL_Ras"
+        "sign_public": "bf_GdjUlySZ9KItAG_3E-EnTpOYvRfk6mtDP-XL_Ras",
+        "peer_private": "xlRF8BqUkVuuza_ejR1MIwWukSFqPihz2OGo9EB8tyM",
+        "peer_public": "uKVyo0xDd6cBoNJOkKOgBzXzeVFHyy7e1gQqvvhfHjw"
+      }
+    }
+  },
+  "aggregator_list": {
+    "type": "aggregator_list",
+    "v": "1",
+    "issued_at": "2026-12-01T00:00:00.000Z",
+    "aggregators": {
+      "A": {
+        "operator": "Demo platform operator (synthetic)",
+        "hpke_pub": "_BffZriJq82aPeMd9uQdJRaIeH6GZEMXwBmrEno3dh4",
+        "hpke_kid": "Oi61wV8z1X2BbUYxGc3Mlw",
+        "sign_pub": "w0i0bFhz1HALSs-2eQU6Js_OZatHDWVAASHN85PgJ4U",
+        "sign_kid": "Bp2_HoknYj7buhaT8U9Gag",
+        "peer_pub": "pn5-HiP-zP7NUTIPkgUhFx195Qvy_dmkcOrvwKRmpks"
+      },
+      "B": {
+        "operator": "Demo statistical office (synthetic)",
+        "hpke_pub": "1JUVd0x7QhS-jFvdMe8DY1zlPzi5WwdZYXhQ9dvcKV4",
+        "hpke_kid": "540c-P-NXUzbA391uRnXjA",
+        "sign_pub": "bf_GdjUlySZ9KItAG_3E-EnTpOYvRfk6mtDP-XL_Ras",
+        "sign_kid": "orG7Dic0Y_O05HBgt0gX_A",
+        "peer_pub": "uKVyo0xDd6cBoNJOkKOgBzXzeVFHyy7e1gQqvvhfHjw"
       }
     },
-    "k_ab": "vKwI2_f_nt9uKRZY-Vcdv_jBfZoavIqJO7WOOTcIwmA"
+    "certification": {
+      "pub": "m7xp8YZQHXj8uc90KZefDUOVgzxq6TDR3ZMRTyqKQwk",
+      "kid": "_g6itRF9VA0kbZ5X6tT-eg"
+    }
   },
   "request": {
     "type": "request",
@@ -80,6 +110,435 @@
     ],
     "kid": "CWQsDPbZtPLi97ZvAooVkw",
     "signature": "mHEsTf9zw0JQ4Ym3HWDEMIN3QG04X-IqlIhT9VDRTIDMcI9CXCZGNSncv0xlpivm1LrDm1VXhNZx4Bk9wGudCQ"
+  },
+  "request_cases": [
+    {
+      "name": "the vector request",
+      "request": {
+        "type": "request",
+        "v": "1",
+        "request_id": "5d181c33-a003-4b8b-83aa-dbad50776cd0",
+        "question": "Gallium held in stock at your German sites",
+        "field": "stock",
+        "unit": "kg",
+        "scale": "1000",
+        "max_value": "100000",
+        "k_min": "5",
+        "legal_basis": "voluntary",
+        "target_group": "group:DE:gallium:semiconductors",
+        "issued_at": "2026-12-06T09:00:00.000Z",
+        "deadline": "2026-12-20T00:00:00.000Z",
+        "issuer": {
+          "organisation": "Demo economy ministry (synthetic)",
+          "kid": "CWQsDPbZtPLi97ZvAooVkw"
+        },
+        "aggregators": {
+          "A": {
+            "hpke_pub": "_BffZriJq82aPeMd9uQdJRaIeH6GZEMXwBmrEno3dh4",
+            "hpke_kid": "Oi61wV8z1X2BbUYxGc3Mlw"
+          },
+          "B": {
+            "hpke_pub": "1JUVd0x7QhS-jFvdMe8DY1zlPzi5WwdZYXhQ9dvcKV4",
+            "hpke_kid": "540c-P-NXUzbA391uRnXjA"
+          }
+        },
+        "signature": "FAV3G-ET-DxH9TZ7XOLcaK3olur1zD1JGd9l1D2W0OoDkz7MMWFDD_560mYumVTzkKA0t1SV80lAg_SmJfF6AA"
+      },
+      "invitation": {
+        "type": "invitation",
+        "v": "1",
+        "request_id": "5d181c33-a003-4b8b-83aa-dbad50776cd0",
+        "owner_ids": [
+          "synthetic:owner-1",
+          "synthetic:owner-2",
+          "synthetic:owner-3",
+          "synthetic:owner-4",
+          "synthetic:owner-5",
+          "synthetic:owner-6"
+        ],
+        "kid": "CWQsDPbZtPLi97ZvAooVkw",
+        "signature": "mHEsTf9zw0JQ4Ym3HWDEMIN3QG04X-IqlIhT9VDRTIDMcI9CXCZGNSncv0xlpivm1LrDm1VXhNZx4Bk9wGudCQ"
+      },
+      "expected": {
+        "owner": "ok",
+        "aggregator": "ok"
+      }
+    },
+    {
+      "name": "correctly signed, but naming an aggregator not on the list",
+      "request": {
+        "type": "request",
+        "v": "1",
+        "request_id": "5d181c33-a003-4b8b-83aa-dbad50776cd0",
+        "question": "Gallium held in stock at your German sites",
+        "field": "stock",
+        "unit": "kg",
+        "scale": "1000",
+        "max_value": "100000",
+        "k_min": "5",
+        "legal_basis": "voluntary",
+        "target_group": "group:DE:gallium:semiconductors",
+        "issued_at": "2026-12-06T09:00:00.000Z",
+        "deadline": "2026-12-20T00:00:00.000Z",
+        "issuer": {
+          "organisation": "Demo economy ministry (synthetic)",
+          "kid": "CWQsDPbZtPLi97ZvAooVkw"
+        },
+        "aggregators": {
+          "A": {
+            "hpke_pub": "XBX1adNrHt_-aMGjvioOUnH9rKxwshqZ-Z22PiTwC3E",
+            "hpke_kid": "NmJfH7OrDbCkadZxBNPWtg"
+          },
+          "B": {
+            "hpke_pub": "1JUVd0x7QhS-jFvdMe8DY1zlPzi5WwdZYXhQ9dvcKV4",
+            "hpke_kid": "540c-P-NXUzbA391uRnXjA"
+          }
+        },
+        "signature": "JYB3fMB-juduXtErSh9K2on2OBR4fBXYTtIphUbRnjujuUj_q5IepVK27-_-3bS38W0X6hboI8w2SRDmQPPTDg"
+      },
+      "invitation": {
+        "type": "invitation",
+        "v": "1",
+        "request_id": "5d181c33-a003-4b8b-83aa-dbad50776cd0",
+        "owner_ids": [
+          "synthetic:owner-1",
+          "synthetic:owner-2",
+          "synthetic:owner-3",
+          "synthetic:owner-4",
+          "synthetic:owner-5",
+          "synthetic:owner-6"
+        ],
+        "kid": "CWQsDPbZtPLi97ZvAooVkw",
+        "signature": "mHEsTf9zw0JQ4Ym3HWDEMIN3QG04X-IqlIhT9VDRTIDMcI9CXCZGNSncv0xlpivm1LrDm1VXhNZx4Bk9wGudCQ"
+      },
+      "expected": {
+        "owner": "unlisted_aggregator",
+        "aggregator": "unlisted_aggregator"
+      }
+    },
+    {
+      "name": "correctly signed, with A and B swapped",
+      "request": {
+        "type": "request",
+        "v": "1",
+        "request_id": "5d181c33-a003-4b8b-83aa-dbad50776cd0",
+        "question": "Gallium held in stock at your German sites",
+        "field": "stock",
+        "unit": "kg",
+        "scale": "1000",
+        "max_value": "100000",
+        "k_min": "5",
+        "legal_basis": "voluntary",
+        "target_group": "group:DE:gallium:semiconductors",
+        "issued_at": "2026-12-06T09:00:00.000Z",
+        "deadline": "2026-12-20T00:00:00.000Z",
+        "issuer": {
+          "organisation": "Demo economy ministry (synthetic)",
+          "kid": "CWQsDPbZtPLi97ZvAooVkw"
+        },
+        "aggregators": {
+          "A": {
+            "hpke_pub": "1JUVd0x7QhS-jFvdMe8DY1zlPzi5WwdZYXhQ9dvcKV4",
+            "hpke_kid": "540c-P-NXUzbA391uRnXjA"
+          },
+          "B": {
+            "hpke_pub": "_BffZriJq82aPeMd9uQdJRaIeH6GZEMXwBmrEno3dh4",
+            "hpke_kid": "Oi61wV8z1X2BbUYxGc3Mlw"
+          }
+        },
+        "signature": "DR_GYPqrMUO3iuxYtjAiU1DQdJUry5LFVR3zCpM0L6CDT7a_6a74zPwZA6DKMqyOUgaUHdHFcDMyw9RzX7amCw"
+      },
+      "invitation": {
+        "type": "invitation",
+        "v": "1",
+        "request_id": "5d181c33-a003-4b8b-83aa-dbad50776cd0",
+        "owner_ids": [
+          "synthetic:owner-1",
+          "synthetic:owner-2",
+          "synthetic:owner-3",
+          "synthetic:owner-4",
+          "synthetic:owner-5",
+          "synthetic:owner-6"
+        ],
+        "kid": "CWQsDPbZtPLi97ZvAooVkw",
+        "signature": "mHEsTf9zw0JQ4Ym3HWDEMIN3QG04X-IqlIhT9VDRTIDMcI9CXCZGNSncv0xlpivm1LrDm1VXhNZx4Bk9wGudCQ"
+      },
+      "expected": {
+        "owner": "unlisted_aggregator",
+        "aggregator": "unlisted_aggregator"
+      }
+    },
+    {
+      "name": "altered after signing (lower k)",
+      "request": {
+        "type": "request",
+        "v": "1",
+        "request_id": "5d181c33-a003-4b8b-83aa-dbad50776cd0",
+        "question": "Gallium held in stock at your German sites",
+        "field": "stock",
+        "unit": "kg",
+        "scale": "1000",
+        "max_value": "100000",
+        "k_min": "1",
+        "legal_basis": "voluntary",
+        "target_group": "group:DE:gallium:semiconductors",
+        "issued_at": "2026-12-06T09:00:00.000Z",
+        "deadline": "2026-12-20T00:00:00.000Z",
+        "issuer": {
+          "organisation": "Demo economy ministry (synthetic)",
+          "kid": "CWQsDPbZtPLi97ZvAooVkw"
+        },
+        "aggregators": {
+          "A": {
+            "hpke_pub": "_BffZriJq82aPeMd9uQdJRaIeH6GZEMXwBmrEno3dh4",
+            "hpke_kid": "Oi61wV8z1X2BbUYxGc3Mlw"
+          },
+          "B": {
+            "hpke_pub": "1JUVd0x7QhS-jFvdMe8DY1zlPzi5WwdZYXhQ9dvcKV4",
+            "hpke_kid": "540c-P-NXUzbA391uRnXjA"
+          }
+        },
+        "signature": "FAV3G-ET-DxH9TZ7XOLcaK3olur1zD1JGd9l1D2W0OoDkz7MMWFDD_560mYumVTzkKA0t1SV80lAg_SmJfF6AA"
+      },
+      "invitation": {
+        "type": "invitation",
+        "v": "1",
+        "request_id": "5d181c33-a003-4b8b-83aa-dbad50776cd0",
+        "owner_ids": [
+          "synthetic:owner-1",
+          "synthetic:owner-2",
+          "synthetic:owner-3",
+          "synthetic:owner-4",
+          "synthetic:owner-5",
+          "synthetic:owner-6"
+        ],
+        "kid": "CWQsDPbZtPLi97ZvAooVkw",
+        "signature": "mHEsTf9zw0JQ4Ym3HWDEMIN3QG04X-IqlIhT9VDRTIDMcI9CXCZGNSncv0xlpivm1LrDm1VXhNZx4Bk9wGudCQ"
+      },
+      "expected": {
+        "owner": "request_signature",
+        "aggregator": "request_signature"
+      }
+    },
+    {
+      "name": "signed by a government key nobody pinned",
+      "request": {
+        "type": "request",
+        "v": "1",
+        "request_id": "5d181c33-a003-4b8b-83aa-dbad50776cd0",
+        "question": "Gallium held in stock at your German sites",
+        "field": "stock",
+        "unit": "kg",
+        "scale": "1000",
+        "max_value": "100000",
+        "k_min": "5",
+        "legal_basis": "voluntary",
+        "target_group": "group:DE:gallium:semiconductors",
+        "issued_at": "2026-12-06T09:00:00.000Z",
+        "deadline": "2026-12-20T00:00:00.000Z",
+        "issuer": {
+          "organisation": "Demo economy ministry (synthetic)",
+          "kid": "5HDMNmic99z2hONhjzma0Q"
+        },
+        "aggregators": {
+          "A": {
+            "hpke_pub": "_BffZriJq82aPeMd9uQdJRaIeH6GZEMXwBmrEno3dh4",
+            "hpke_kid": "Oi61wV8z1X2BbUYxGc3Mlw"
+          },
+          "B": {
+            "hpke_pub": "1JUVd0x7QhS-jFvdMe8DY1zlPzi5WwdZYXhQ9dvcKV4",
+            "hpke_kid": "540c-P-NXUzbA391uRnXjA"
+          }
+        },
+        "signature": "ltChtKUv-hMFaW5NF_r8wHm_pkLhTZn_FGN316k72xOI9qsvDape-W4YQzN6Moe4cyGXN8DhLS8q1w60ZXo3DA"
+      },
+      "invitation": {
+        "type": "invitation",
+        "v": "1",
+        "request_id": "5d181c33-a003-4b8b-83aa-dbad50776cd0",
+        "owner_ids": [
+          "synthetic:owner-1",
+          "synthetic:owner-2",
+          "synthetic:owner-3",
+          "synthetic:owner-4",
+          "synthetic:owner-5",
+          "synthetic:owner-6"
+        ],
+        "kid": "CWQsDPbZtPLi97ZvAooVkw",
+        "signature": "mHEsTf9zw0JQ4Ym3HWDEMIN3QG04X-IqlIhT9VDRTIDMcI9CXCZGNSncv0xlpivm1LrDm1VXhNZx4Bk9wGudCQ"
+      },
+      "expected": {
+        "owner": "request_signature",
+        "aggregator": "request_signature"
+      }
+    },
+    {
+      "name": "invitation with an extra owner added after signing",
+      "request": {
+        "type": "request",
+        "v": "1",
+        "request_id": "5d181c33-a003-4b8b-83aa-dbad50776cd0",
+        "question": "Gallium held in stock at your German sites",
+        "field": "stock",
+        "unit": "kg",
+        "scale": "1000",
+        "max_value": "100000",
+        "k_min": "5",
+        "legal_basis": "voluntary",
+        "target_group": "group:DE:gallium:semiconductors",
+        "issued_at": "2026-12-06T09:00:00.000Z",
+        "deadline": "2026-12-20T00:00:00.000Z",
+        "issuer": {
+          "organisation": "Demo economy ministry (synthetic)",
+          "kid": "CWQsDPbZtPLi97ZvAooVkw"
+        },
+        "aggregators": {
+          "A": {
+            "hpke_pub": "_BffZriJq82aPeMd9uQdJRaIeH6GZEMXwBmrEno3dh4",
+            "hpke_kid": "Oi61wV8z1X2BbUYxGc3Mlw"
+          },
+          "B": {
+            "hpke_pub": "1JUVd0x7QhS-jFvdMe8DY1zlPzi5WwdZYXhQ9dvcKV4",
+            "hpke_kid": "540c-P-NXUzbA391uRnXjA"
+          }
+        },
+        "signature": "FAV3G-ET-DxH9TZ7XOLcaK3olur1zD1JGd9l1D2W0OoDkz7MMWFDD_560mYumVTzkKA0t1SV80lAg_SmJfF6AA"
+      },
+      "invitation": {
+        "type": "invitation",
+        "v": "1",
+        "request_id": "5d181c33-a003-4b8b-83aa-dbad50776cd0",
+        "owner_ids": [
+          "synthetic:not-invited",
+          "synthetic:owner-1",
+          "synthetic:owner-2",
+          "synthetic:owner-3",
+          "synthetic:owner-4",
+          "synthetic:owner-5",
+          "synthetic:owner-6"
+        ],
+        "kid": "CWQsDPbZtPLi97ZvAooVkw",
+        "signature": "mHEsTf9zw0JQ4Ym3HWDEMIN3QG04X-IqlIhT9VDRTIDMcI9CXCZGNSncv0xlpivm1LrDm1VXhNZx4Bk9wGudCQ"
+      },
+      "expected": {
+        "owner": "ok",
+        "aggregator": "invitation_signature"
+      }
+    },
+    {
+      "name": "invitation for another request",
+      "request": {
+        "type": "request",
+        "v": "1",
+        "request_id": "5d181c33-a003-4b8b-83aa-dbad50776cd0",
+        "question": "Gallium held in stock at your German sites",
+        "field": "stock",
+        "unit": "kg",
+        "scale": "1000",
+        "max_value": "100000",
+        "k_min": "5",
+        "legal_basis": "voluntary",
+        "target_group": "group:DE:gallium:semiconductors",
+        "issued_at": "2026-12-06T09:00:00.000Z",
+        "deadline": "2026-12-20T00:00:00.000Z",
+        "issuer": {
+          "organisation": "Demo economy ministry (synthetic)",
+          "kid": "CWQsDPbZtPLi97ZvAooVkw"
+        },
+        "aggregators": {
+          "A": {
+            "hpke_pub": "_BffZriJq82aPeMd9uQdJRaIeH6GZEMXwBmrEno3dh4",
+            "hpke_kid": "Oi61wV8z1X2BbUYxGc3Mlw"
+          },
+          "B": {
+            "hpke_pub": "1JUVd0x7QhS-jFvdMe8DY1zlPzi5WwdZYXhQ9dvcKV4",
+            "hpke_kid": "540c-P-NXUzbA391uRnXjA"
+          }
+        },
+        "signature": "FAV3G-ET-DxH9TZ7XOLcaK3olur1zD1JGd9l1D2W0OoDkz7MMWFDD_560mYumVTzkKA0t1SV80lAg_SmJfF6AA"
+      },
+      "invitation": {
+        "type": "invitation",
+        "v": "1",
+        "request_id": "9c5430a8-ef72-4a80-8c86-3ad4ca8de6c0",
+        "owner_ids": [
+          "synthetic:owner-1",
+          "synthetic:owner-2",
+          "synthetic:owner-3",
+          "synthetic:owner-4",
+          "synthetic:owner-5",
+          "synthetic:owner-6"
+        ],
+        "kid": "CWQsDPbZtPLi97ZvAooVkw",
+        "signature": "LBeKyi1944NyVhnDcwQMUzpj5Ykji6ZGDxxQTBfuKxZezV95jOE1FuiEjaQ3dikQFOA50tPOTt8wsJDan1nOCA"
+      },
+      "expected": {
+        "owner": "ok",
+        "aggregator": "invitation_signature"
+      }
+    }
+  ],
+  "enrolment": {
+    "code": "XK4NARRGJ7K62TK7CU4W6GVEWJDWMRU7",
+    "code_hash": "PrAxA41atMcz3LDWF2NNzWj_ZXXYHD1YC89AAHTvRG8",
+    "cases": [
+      {
+        "name": "valid",
+        "enrolment": {
+          "type": "enrolment",
+          "v": "1",
+          "owner_id": "synthetic:owner-1",
+          "owner_pub": "zc2UpoUckc5XpCrd9u4FRaFpoMCog6tv0GWznR0Lga4",
+          "owner_kid": "V7_YUwme9wedA0mYye_dcw",
+          "code": "XK4NARRGJ7K62TK7CU4W6GVEWJDWMRU7",
+          "requested_at": "2026-12-01T10:00:00.000Z",
+          "signature": "8NG88tIa9KtjDDXOBhdcEJWLD7n7l4Zfk7q8uY8xfmapt8eV9T6EBGzWwHTcIaw1R1Ek3MmUX7WgAnzVN5HGBg"
+        },
+        "valid": true
+      },
+      {
+        "name": "signed by another key than the one it names",
+        "enrolment": {
+          "type": "enrolment",
+          "v": "1",
+          "owner_id": "synthetic:owner-1",
+          "owner_pub": "zc2UpoUckc5XpCrd9u4FRaFpoMCog6tv0GWznR0Lga4",
+          "owner_kid": "V7_YUwme9wedA0mYye_dcw",
+          "code": "XK4NARRGJ7K62TK7CU4W6GVEWJDWMRU7",
+          "requested_at": "2026-12-01T10:00:00.000Z",
+          "signature": "bOoNuo7GbUHaRBDxBgl-BlEanVPpLUsxqRs7D4OwC7byS4lyQc8aTI5sepfwRBVCCIQxt6YmyvfGLzfLtKljCQ"
+        },
+        "valid": false
+      },
+      {
+        "name": "owner_kid does not match owner_pub",
+        "enrolment": {
+          "type": "enrolment",
+          "v": "1",
+          "owner_id": "synthetic:owner-1",
+          "owner_pub": "zc2UpoUckc5XpCrd9u4FRaFpoMCog6tv0GWznR0Lga4",
+          "owner_kid": "fJ59emBlYxJW3PrdLblJ1Q",
+          "code": "XK4NARRGJ7K62TK7CU4W6GVEWJDWMRU7",
+          "requested_at": "2026-12-01T10:00:00.000Z",
+          "signature": "vczGTk1u9eNlZRAF_YWu5207hFvWh_IsOYUr5Jm-Caq_YRd1QbEP-51A-nCkuCCpbH6yMXpvWvgPImqEgWpUAA"
+        },
+        "valid": false
+      },
+      {
+        "name": "altered after signing (other owner)",
+        "enrolment": {
+          "type": "enrolment",
+          "v": "1",
+          "owner_id": "synthetic:owner-2",
+          "owner_pub": "zc2UpoUckc5XpCrd9u4FRaFpoMCog6tv0GWznR0Lga4",
+          "owner_kid": "V7_YUwme9wedA0mYye_dcw",
+          "code": "XK4NARRGJ7K62TK7CU4W6GVEWJDWMRU7",
+          "requested_at": "2026-12-01T10:00:00.000Z",
+          "signature": "8NG88tIa9KtjDDXOBhdcEJWLD7n7l4Zfk7q8uY8xfmapt8eV9T6EBGzWwHTcIaw1R1Ek3MmUX7WgAnzVN5HGBg"
+        },
+        "valid": false
+      }
+    ]
   },
   "submissions": [
     {
@@ -402,6 +861,7 @@
     }
   ],
   "expected": {
+    "k_ab": "sBjXMOV6oONxsZPpcj1jL7PibJurm0uqEkWJHGmZIME",
     "shares": {
       "A": [
         {
@@ -464,10 +924,10 @@
         "party": "A",
         "sum": "1244540410694532108",
         "count": "5",
-        "owners_mac": "2D12qhiTfTSblYpaEiIVtJkePFDt4X-PRku3NuFQCco",
+        "owners_mac": "_rAaYoSd0DzqZMmqdtDloq1pPP6q6xogn2YCJDGpVpw",
         "computed_at": "2026-12-20T00:05:00.000Z",
         "kid": "Bp2_HoknYj7buhaT8U9Gag",
-        "signature": "rA_bc30x0aeD5eN-cypQ9ZmXNWz2pce-KEbF1btdA0O1VZYRMYBOzLzDNWqQZSluOFUCIC1l9WquNbGftf1xCQ"
+        "signature": "nzVC3khKYOstyrWB-2LFSsxA2zTTn4ndsDdnmMziI9bpCVgmqdm29f3NDsaGB06NF_LSSCbjr7TEB-WhZvYeAw"
       },
       "B": {
         "type": "result",
@@ -476,10 +936,10 @@
         "party": "B",
         "sum": "1061302598620919592",
         "count": "5",
-        "owners_mac": "2D12qhiTfTSblYpaEiIVtJkePFDt4X-PRku3NuFQCco",
+        "owners_mac": "_rAaYoSd0DzqZMmqdtDloq1pPP6q6xogn2YCJDGpVpw",
         "computed_at": "2026-12-20T00:05:00.000Z",
         "kid": "orG7Dic0Y_O05HBgt0gX_A",
-        "signature": "ctNyD1phzrvptluaFC4hTFgVKEf_eyRMfsIMLJePqNHhuQQrZhcUJ8eeWtvuIKkuwY_AF1jSbdpiZgI76RPrDA"
+        "signature": "-vSCWqTqD4goHtHsPXO8__u_35moV5Xd0keVgEPSJBaiyCJyJ5EhmJAGjeoD9u6wXl4pawDyf6k4X44EUPG5Aw"
       }
     },
     "combined": {
