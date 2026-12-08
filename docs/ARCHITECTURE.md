@@ -1,153 +1,175 @@
 # Architecture
 
-First cut; refine through ADRs. Every technology in the ad has a job here; the map is in
-`TECH-COVERAGE.md`.
+What is built, and why it is shaped this way. Decisions are in `docs/adr/`; the map from
+the job ad's technologies to their jobs here is `TECH-COVERAGE.md`; a guided reading order
+is `TOUR.md`.
 
 ## Repository layout
 
 ```
 apps/
-  web/            React + Vite + TypeScript. Analyst UI. Semantic HTML, hand-written CSS
-                  (CSS modules + custom properties), WCAG 2.1 AA. Charts (e.g. ECharts),
-                  graph view (e.g. Cytoscape.js)
-  api/            Node + Fastify + TypeScript. REST, OpenAPI from zod schemas. Auth (OIDC),
-                  tenancy, audit, request signing, combines aggregator sums
-  owner-client/   Electron + React. The company-side app: login, inbox of signed requests,
-                  answer form, local secret sharing + encryption + signing, submission
-                  receipts. Raw values never leave the machine
-  mcp/            Node MCP server exposing API endpoints as tools, plus the analyst agent
-                  (LLM) that answers questions by calling them and citing provenance
+  web/            React 19 + Vite + TypeScript. The analyst UI: Overview, Supply network,
+                  Scenario, Alerts, Ask the owners. Semantic HTML, CSS modules, hand-written
+                  SVG charts (no chart library), WCAG 2.1 AA (ADR 0013)
+  api/            Node + Fastify + TypeScript. REST with zod contracts; login through a
+                  backend for frontend (ADR 0016); tenants with row-level security (0017);
+                  hash-chained audit (0018); signs owner requests; combines the aggregators'
+                  results; runs scenarios; serves alerts
+  owner-client/   Electron. The company-side app (ADR 0022): native login, inbox of signed
+                  requests, answer form; the value is secret-shared, encrypted and signed in
+                  the main process and never leaves it in the clear
+  mcp/            MCP server with the analyst's four tools, and the analyst agent (Claude)
+                  with citations checked by code; its eval (ADR 0024)
 services/
-  aggregator/     Node + TypeScript (Fastify, its own Postgres), deployed twice as A and B
-                  under separate operators (ADRs 0020, 0021). Takes requests that pass
-                  PROTOCOL.md 5.2, keeps each owner's latest share encrypted, posts the
-                  signed sum after the deadline; B also enrols and certifies owners.
-                  Imports only packages/crypto
-  platform/       Kotlin + Spring Boot (Gradle). Stand-in for the corporate supply-chain
-                  platform: synthetic site inventory readings with consent (ADR 0021),
-                  pulled by ingest
-  worker/         Node + TypeScript. Consumes outbox events (ADR 0008): recomputes derived
-                  values, refreshes live scenarios, sends notifications
+  aggregator/     TypeScript (Fastify, its own Postgres), run twice as A and B by separate
+                  operators (ADRs 0020, 0021). Checks requests against PROTOCOL.md 5.2,
+                  stores each owner's encrypted share, posts the signed sum after the
+                  deadline; B enrols and certifies owners. Imports only packages/crypto
+  platform/       Kotlin + Spring Boot. Stand-in for a corporate supply-chain platform:
+                  synthetic site inventory readings, released per reading with the owner's
+                  consent, pulled by the ingest (ADR 0021)
 packages/
-  shared/         Quantity-with-provenance, Confidence, API contracts (zod)
-  domain/         pure TS: graph traversal, concentration, shock propagation, substitution
-  crypto/         secret sharing, Ed25519, X25519 + XChaCha20-Poly1305, hash chain
-                  (libsodium or @noble/*), used by api, owner-client, aggregator
-  db/             schema + migrations (Kysely or Drizzle), typed queries
-ingest/           Python (uv, DuckDB, pandas, pytest): BACI, Eurostat, USGS loaders (ADR 0006)
+  shared/         Quantity with provenance, and every API contract (zod)
+  domain/         pure TypeScript: imports and concentration, network traversal and market
+                  balance, re-export tracing, the weekly simulation, substitution
+  crypto/         the protocol: additive secret sharing mod p, HPKE (X25519,
+                  ChaCha20-Poly1305), Ed25519 signatures, canonical JSON, the audit hash
+                  chain; on @noble/* and @hpke/*, no hand-rolled primitives
+  db/             Kysely schema, migrations (0001-0012), typed queries
+  native-login/   desktop OIDC login (RFC 8252: loopback redirect + PKCE), shared by the
+                  owner client and the MCP server
+ingest/           Python (uv, DuckDB): Comext, USGS, the synthetic site layer, platform
+                  readings, news extraction (Claude) and its eval (ADR 0006)
 protocol/
-  test-vectors/   JSON vectors every aggregator deployment passes (the protocol contract)
-compose.yaml      local stack at the repo root (so `docker compose up` works from there):
-                  postgres, migrate, api, web now; keycloak, aggregators, worker, mcp,
-                  prometheus, grafana, loki, otel-collector as they land
-Dockerfile        one development-grade image build, a target per service
+  test-vectors/   JSON vectors the crypto package, both aggregators and the owner client pass
+  platform-api/   OpenAPI contract of the platform stand-in
 infra/
-  helm/           one chart (or umbrella chart) for the cluster deployment
-  terraform/      envs/kind (local) and envs/exoscale (optional, at-vie-1): cluster,
-                  namespaces, secrets, DB, DNS
-.github/workflows/ CI and CD
-docs/
+  keycloak/       the realm: clients resmap-web, resmap-owner, resmap-mcp, aggregator-a/-b,
+                  synthetic-owners and eval-analysts (demo only)
+  observability/  OpenTelemetry collector, Prometheus (with alert rules), Loki, Tempo, Grafana
+  helm/           charts: resmap (our services) and identity (Keycloak)
+  terraform/      envs/kind (local Kubernetes) and envs/exoscale (Vienna, not applied)
+compose.yaml      the local stack: postgres, keycloak, api, web, aggregators A and B with
+                  their databases, platform, monitoring
+scripts/          image builds, the stack e2e, isolation checks, chart and terraform checks
 ```
 
 ## Data and trust flow
 
 ```
-public sources --ingest (Python)--> postgres (normalised, provenance)
-                                         |
-                               domain (pure TS functions)
-                                         |
- analyst --web--> api (OIDC, tenant, audit, signs requests) <---- mcp + analyst agent
-                    |            ^
-        signed request          sums + counts
-                    v            |
-   owner-client (Electron)   aggregator A (TS)     aggregator B (same, other operator)
-   verify signature              ^                      ^
-   split x = sA + sB mod p       | enc(sA)              | enc(sB)
-   encrypt + sign ---------------+----------------------+
+ Eurostat Comext, USGS ──ingest (Python)──► postgres: observations (append-only, provenance)
+ platform stand-in (Kotlin) ─consented readings─┘        │
+ news items ──Claude extraction, checked by code─────────┘ (alerts; stated figures only)
+                                                          │
+                                      domain (pure TS): values derived on read
+                                                          │
+ analyst ──web (BFF cookie)──► api (OIDC, tenant, audit) ◄──── MCP tools ◄── analyst agent
+                                 │        ▲
+                   signed request│        │ signed {sum, count} from each aggregator
+                                 ▼        │
+        owner client (Electron)      aggregator A          aggregator B (other operator)
+        verify signature                 ▲                      ▲
+        x = sA + sB mod p                │ HPKE(sA), signed     │ HPKE(sB), signed
+        encrypt + sign ──────────────────┴──────────────────────┘
 ```
 
-The API never sees an individual answer. Each aggregator sees only random-looking shares.
+The API never sees an individual answer; each aggregator sees only one random-looking
+share. The analyst gets a total and a count, only if the count is at least k.
 
-## Events (ADR 0008)
+## Request lifecycle (C4, C8)
 
-New evidence has to flow on: a new observation changes derived values, which change live
-scenarios, which may notify an analyst ("the gap shrank, now 0-5 t in week 5").
+1. An analyst creates a request (group, figure, unit, k, legal basis, deadline). The API
+   checks the group has at least k organisations, signs the request with the tenant's
+   Ed25519 key, stores it with a signed invitation (who is asked, never shown to owners or
+   the analyst) and audits it.
+2. Aggregators poll the API for open requests and check each against their pinned list
+   (PROTOCOL.md 5.2). Owners see the request in the owner client's inbox, which checks the
+   signature, the pinned aggregator keys and the deadline before showing it.
+3. The owner enters a value. The client splits it into two shares mod p, encrypts one to
+   each aggregator (HPKE) and signs each submission with the organisation's key, which B
+   certified at enrolment. Each aggregator returns a signed receipt; the client keeps both.
+4. After the deadline each aggregator posts its signed sum and count. The API checks the
+   counts match and are at least k, adds the sums mod p, rescales, and stores the total as
+   an observation with its provenance, or marks the request suppressed.
 
-```
-ingest / api / combination
-   | one transaction, via append_observation()
-   v
-observation (append-only)  +  outbox row (event)
-                                   |
-                     worker: claims rows (FOR UPDATE SKIP LOCKED)
-                                   |
-            recompute dependents -> refresh live scenario runs -> notify
-```
+## Evidence and values (C9, ADRs 0008, 0009, 0025)
 
-- **Transactional outbox.** Every writer appends observations through one Postgres function,
-  `append_observation()`, which inserts the observation and its outbox event in the same
-  transaction. Neither can exist without the other. Direct inserts into `observation` are
-  denied by grants.
-- **Outbox table:** `outbox(id, topic, key, payload_json, created_at, processed_at)`.
-  The PoC writes one topic, `observation.appended`; `key` is the subject id, so events for
-  one subject can be handled in order.
-- **No consumer in the PoC** (ADR 0025): values are derived on read, so nothing needs
-  recomputing when an observation arrives. The outbox is there so a consumer can be added
-  without changing a single writer. When one is, delivery is at least once (consumers
-  record handled event ids and skip repeats), and a worker claims batches with
-  `FOR UPDATE SKIP LOCKED` so several can run without double work.
-- **Scale path: Kafka.** When volume needs it (continuous news feeds, ERP feeds from many
-  owners, fan-out across services and tenants), a change-data-capture relay (Debezium's
-  outbox router) streams the outbox table into Kafka topics, keyed the same way. Writers
-  don't change; consumers move to Kafka behind the same interface. Not in the PoC: its data
-  rates are far below what needs a broker, and the observation table already is the log.
+- **Observations are append-only.** Every writer goes through `append_observation()`,
+  which inserts the observation and its outbox event in one transaction; grants deny the
+  application direct inserts, updates and deletes. Each observation keeps its source,
+  period, received date, P10/P50/P90, unit, trust, basis and `synthetic` flag.
+- **Values are derived on read** by versioned code in `packages/domain`; each derived
+  Quantity names its rule as its source (`rule:concentration@1`). Any query can be made as
+  of a past date. No snapshot tables (ADR 0025).
+- **Outbox:** one topic, `observation.appended`; no consumer in the PoC, since nothing is
+  stored that would need recomputing. A consumer can be added without changing a writer;
+  the scale path is a CDC relay into Kafka (ADR 0008).
+- **Every number in the API is a Quantity** (ADRs 0003, 0009); an architecture test walks
+  every route's response schema and fails on a bare number. Counts travel as decimal
+  strings.
 
-## Key design points
+## Scenario engine (C2, C3)
 
-- **Quantity with provenance** everywhere (ADRs 0003, 0009): range, confidence score,
-  basis, `synthetic` flag, source, period, received date; an architecture test rejects bare
-  numbers in API schemas.
-- **Graph**: PostgreSQL only; a recursive query selects a shock's affected set, which is
-  simulated in memory in `packages/domain` (ADR 0004).
-- **Request signing**: the API signs requests with a government key (Ed25519); the owner
-  client refuses unsigned or altered requests and shows the legal basis.
-- **Submissions**: per aggregator, one HPKE-encrypted share, signed by the owner's
-  certified key (PROTOCOL.md 4). One answer per owner per request; a resubmission replaces
-  it.
-- **Aggregators** (ADR 0020): owners send straight to each aggregator; aggregators poll the
-  API for requests and post signed results, so the API never sees a submission. Each has
-  its own Postgres on its own network. B certifies owner keys against one-time enrolment
-  codes. Owner client and aggregators pin an aggregator list the API cannot change.
-- **Combination**: API receives `{sum, count}` from both aggregators, checks counts match and
-  `count >= k`, combines `sum = (sumA + sumB) mod p`, rescales, stores with provenance and
-  audit. Below k: "suppressed".
-- **Audit log**: append-only table; each row holds the hash of the previous row
-  (hash chain); a verifier command checks the chain. Tamper-evident, not tamper-proof.
-- **Identity**: Keycloak realm with two clients: `web` (auth code + PKCE) and
-  `owner-client` (native app, PKCE through the system browser, RFC 8252). Roles `analyst`,
-  `admin`, `owner`; tenant and organisation claims. Organisation signing keys are generated
-  in the owner client and their public keys registered via the API.
-- **Electron security**: contextIsolation on, nodeIntegration off, a narrow preload API;
-  keys stored with the OS keychain (safeStorage); CSP; no remote content in the renderer.
-- **Observability**: OpenTelemetry SDK in all Node services and the Kotlin platform stand-in
-  (OTel Java agent), collector -> Prometheus (metrics), Loki (logs), Grafana (dashboards,
-  alert rules: aggregator unreachable, count mismatch between A and B, ingest data older
-  than N days, API error rate).
-- **Agent (C7)**: MCP server with read-only tools (exposure, run scenario, list substitutes,
-  get request aggregate); every tool result carries provenance; the agent's answer must
-  cite it; agent tool calls go through the API, so they are authenticated and audited like
-  a user's. An eval set of questions with expected tool calls and facts runs in CI.
+- The affected network is read from Postgres (markets, sites, edges, ADRs 0004, 0014),
+  with the last 12 covered months of trade as the no-shock baseline (ADR 0010), traced one
+  step back through EU re-exports.
+- `simulate()` is a pure function, week by week in material-stage order: inflows arrive
+  (cut by the shock), sites draw by the sharing rule (pro rata or priority), stock covers
+  shortfalls, output feeds the next material. Low and high stock runs give the bounds.
+- Substitutes are potential edges inside the run (ADR 0012), with ramps and qualification
+  delays. A run is stored with its as-of date, engine version, assumptions and result, and
+  audited.
 
-## Checks (the ad's "specs, tests, architecture checks and monitoring")
+## Identity, tenants, audit (C5)
 
-- vitest (TS), pytest (ingest), JUnit/Kotest (aggregator B).
-- Protocol test vectors run by both aggregators and by `packages/crypto`.
-- dependency-cruiser: module boundaries; only `packages/crypto` implements crypto; no
-  route returns per-owner data.
-- Playwright end to end: analyst creates request -> owner client answers (Electron driven
-  by Playwright) -> aggregate appears; plus an axe accessibility check on each screen.
-- LLM eval sets (C6 extraction, C7 agent) as tests with a pass threshold.
-- Events: a test that an observation and its outbox row are written together or not at all;
-  a test that each consumer ignores a repeated event; an architecture test that no code
-  inserts into `observation` except through `append_observation()`.
-- Grafana alert rules in git.
+- **Keycloak** realm `resmap`. The web app logs in through the API (BFF): the browser holds
+  only an HttpOnly `__Host-` cookie; state-changing calls need a CSRF header. Desktop
+  clients (owner client, MCP server) use the system browser with PKCE (RFC 8252).
+- **Roles:** analyst, admin, owner, aggregator; claims for tenant and organisation.
+- **Tenants** are government bodies; Postgres row-level security keeps their scenario runs
+  and requests apart (ADR 0017).
+- **Audit:** a per-tenant hash chain, written in the same transaction as the action; chain
+  heads are anchored to the log stream every 5 minutes; `pnpm audit:verify` checks hashes,
+  links and anchors (ADR 0018). Tamper-evident, not tamper-proof.
+
+## LLM features (C6, C7, ADR 0024)
+
+- **Agent:** Claude Sonnet 5.5 calls the four MCP tools (exposure, run a scenario, reopen
+  a run, request totals) with the analyst's own token, so every call is authorised and
+  audited as that analyst. It answers through `submit_answer`: text plus claims, each
+  naming a tool call and a field. Code checks every number against the result it cites;
+  a failing answer goes back once, then the agent refuses.
+- **News extraction:** structured outputs into a fixed schema; code checks every quote and
+  figure against the item before anything is stored; only stated figures become
+  observations.
+- **Evals:** recorded runs replayed on every PR, free; live evals nightly with a cost cap.
+
+## Observability (ADR 0019)
+
+OpenTelemetry SDKs in the Node services and the Java agent in the platform stand-in send
+to one collector: metrics to Prometheus (alert rules in git, tested), logs to Loki, traces
+to Tempo, dashboards in Grafana.
+
+## Deployment (ADR 0023)
+
+Docker Compose for development. On Kubernetes: Terraform owns the environment (kind
+locally, Exoscale SKS in Vienna as an unapplied option: cluster, Calico, CloudNativePG,
+the Keycloak operator, monitoring), Helm deploys our services. One namespace and one
+database per operator; NetworkPolicies deny by default; an isolation test runs probe pods
+to prove each database is reachable only from its own operator.
+
+## Checks
+
+- `pnpm check`: format, lint, typecheck, dependency rules (dependency-cruiser), unit and
+  database tests (vitest, pytest), the Kotlin build and tests, alert-rule tests, chart and
+  Terraform validation, the Dockerfile manifest check.
+- **Architecture checks:** module boundaries (the domain is pure, the web app reaches data
+  only through the API, only `packages/crypto` implements crypto, the owner client's
+  window holds nothing secret, aggregators import nothing but crypto); no bare numbers in
+  API responses; no route returns an individual answer; every route declares who may
+  call it.
+- `pnpm e2e`: Playwright with axe on every web screen (API stubbed) and the Electron owner
+  client; `pnpm e2e:stack`: the whole request loop on the Compose stack.
+- Protocol test vectors, passed by the crypto package, both aggregators and the client.
+- LLM evals as tests (replay per PR, live nightly).
+- CI in GitHub Actions; CD to kind on a tag (not yet run: no remote).

@@ -10,10 +10,16 @@ synthetic data.
 Built by Vladimir Halme as a work sample: an independent take on a problem described in a
 public job posting. It uses no data or knowledge from any company.
 
-Status: Phases 1-3 done: real EU gallium imports (Eurostat, monthly since 2021) on the
-Overview; a supply network with a clearly marked synthetic site layer for Germany; shock
-scenarios with substitution; sign-in, tenants, a tamper-evident audit log and monitoring.
-See `docs/PLAN.md`.
+Status (2026-12-08): the PoC is complete. Real EU gallium imports (Eurostat Comext,
+monthly since 2021); a supply network with a clearly marked synthetic site layer for
+Germany; shock scenarios with substitution; confidential totals from synthetic companies
+through two independent aggregators and an Electron owner client; news alerts and an
+analyst agent built on Claude, both checked by code; sign-in, tenants, a tamper-evident
+audit log, monitoring; Kubernetes with Terraform and Helm. What was left out, and why, is
+in the ADRs and SPEC section 7.
+
+**Start here:** `docs/DEMO.md` (the 5-minute demo), `docs/TOUR.md` (the code in eight
+stops), `docs/ARCHITECTURE.md` (the map), `docs/adr/` (26 decisions).
 
 ## Run it
 
@@ -30,6 +36,7 @@ uv run resmap-ingest comext --from 202101 --to 202609   # real data, ~1-2 min a 
 uv run resmap-ingest usgs                               # production and capacity
 uv run resmap-ingest synthetic                          # synthetic site layer (Germany)
 uv run resmap-ingest platform-inventory                 # consented site stock from the platform stand-in
+uv run resmap-ingest news data/news-demo                # news alerts (needs ANTHROPIC_API_KEY)
 cd ..
 open http://localhost:8088
 ```
@@ -82,6 +89,18 @@ Read-only, audited tools for any MCP client (ADR 0024). For Claude Code or Claud
 
 The first tool call opens a browser to sign in as an analyst (`ana` / `ana-local`).
 
+## Analyst agent and evals
+
+```sh
+pnpm --filter @resmap/mcp ask "If China stops gallium exports, who runs short first?"
+pnpm --filter @resmap/mcp eval          # live agent eval, 11 questions, about $0.80
+(cd ingest && uv run resmap-ingest news-eval)   # live extraction eval, 20 items, about $0.08
+```
+
+Both need `ANTHROPIC_API_KEY` in `.env` (never committed); `ask` and `eval` sign in as the
+demo analyst through the demo-only `eval-analysts` client. On every PR the recorded runs
+are replayed through the same checks for free.
+
 ## Audit log
 
 Every scenario run and opening is written to a per-tenant hash chain; the API writes each
@@ -128,5 +147,6 @@ pnpm check:isolation   # each database reachable only from its own service (need
                        # images: docker compose build)
 ```
 
-Data attribution: CEPII BACI (Etalab Open Licence 2.0) and other sources listed in
-`docs/DATA-SOURCES.md`.
+Data attribution: Eurostat Comext (CC BY 4.0); U.S. Geological Survey, Mineral Commodity
+Summaries 2026 (public domain); European Commission press material (CC BY 4.0, excerpts in
+the eval set). Details and licences in `docs/DATA-SOURCES.md`.

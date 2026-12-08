@@ -101,13 +101,12 @@ libraries (libsodium / @noble/*); never hand-roll crypto primitives, only the pr
 
 ## Status
 
-Phase 0 skeleton done (branch `phase-0-skeleton`): `pnpm check`, `pnpm e2e`, `docker compose
-up`; see README. 2026-11-27: SPEC §2-7 rewritten from the design dialog (market model,
-observations and rules, vintages, forecasting, substitution, three-view interface); ADRs
-0004, 0008, 0009 accepted; ADRs 0010-0014 still to write; 0005-0007 proposed, need Vova's
-accept or revision. Next step: Phase 1 in `docs/PLAN.md`.
+2026-12-08: the PoC is complete (Phases 0-9, `docs/PLAN.md`). Every SPEC acceptance item is
+ticked except the agent eval in CI, which needs a GitHub remote and the API key secret.
+Left out on purpose: forecasting (ADR 0010), snapshots and conflict rules (ADR 0025), the
+screens in SPEC 7. Start with `docs/DEMO.md` and `docs/TOUR.md`. Open choices for Vova: a
+median instead of a mean for the scenario baseline (ADR 0010); ADR 0026 is proposed.
 
-<!-- context-loop:begin -->
 ## Context system — how knowledge reaches a session
 
 **What loads when.** This file, `.claude/rules/*.md` and the memory index load in every session. A

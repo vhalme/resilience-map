@@ -301,10 +301,15 @@ main/nightly with cost recorded; Commission press releases as the news source.
 
 ## Phase 9 - Polish
 
-- [ ] docs/DEMO.md: 5-minute demo script
+- [x] docs/DEMO.md: 5-minute demo script; docs/TOUR.md: the code in eight stops;
+      ARCHITECTURE.md and README rewritten to what is built (2026-12-08)
+- [x] Spec audit: every acceptance item checked against the test bodies; tests added where
+      code existed untested; C9 snapshots and C10 forecasting descoped (ADRs 0025, 0010);
+      SPEC screens reconciled; Ask the owners screen built; market-balance flag
+      (2026-12-08)
 - [x] ADR 0026 (proposed): production options for confidential aggregation (DAP, TEE, MPC,
       data-space federation) and the dominance-rule limitation
-- [ ] Optional: differential privacy on aggregates
+- [ ] Optional, not planned: differential privacy on aggregates (ADR 0026)
 
 ## Log
 
@@ -338,3 +343,8 @@ main/nightly with cost recorded; Commission press releases as the news source.
 - 2026-12-08: Kotlin moved from aggregator B to a corporate-platform stand-in (ADR 0021):
   A and B need independent operators, not languages. From the platform we take only site
   inventory reported by its customers with consent, never its derived data.
+- 2026-12-08: Phases 8 and 9 done. Agent and news extraction with code-checked citations
+  and evals (Sonnet 5.5; agent 10/11, extraction 20/20 and F1 1.00; total eval spend about
+  $4). Forecasting and C9 snapshots descoped. Finding: China's scenario inflow is driven by
+  one 6,110 kg shipment in March 2026 (ADR 0010); a median baseline is an open choice.
+  Every SPEC acceptance item ticked except the agent eval in CI (needs a GitHub remote).
