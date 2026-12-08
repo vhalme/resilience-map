@@ -101,8 +101,8 @@ service as A under another operator, superseding ADR 0007 (Kotlin B).
 - [x] API: `aggregator` role and service accounts; `GET /api/aggregation/requests`,
       `POST /api/aggregation/results`; combination with k suppression, stored and audited;
       tests: no route returns individual answers. The combined total is a synthetic
-      Quantity on the request (`aggregate`); turning it into an observation on the node
-      group (SPEC C4) is still to do
+      Quantity on the request (`aggregate`), and stays there: it is not written to the
+      shared observation log (ADR 0022 decision 7, 2026-12-08)
 - [x] aggregator-a (Node, `services/aggregator-a`): own Postgres (`aggregator-a-db`,
       host port 5438) on its own network; refuses to start with keys the list doesn't
       name; polls with client credentials, takes requests that pass PROTOCOL.md 5.2;
@@ -175,12 +175,19 @@ consent for the deployment cross.
 
 ## Phase 6 - Owner client (Electron)
 
-- [ ] Electron + React app: OIDC login via system browser (PKCE), keychain-stored keys,
-      inbox of requests, signature + legal-basis display, answer form, local split +
-      encrypt + sign, receipts
-- [ ] Security settings (contextIsolation, CSP, preload API); packaged build in CI
-- [ ] Playwright e2e: analyst request -> owner client answers -> aggregate or suppressed
-- [ ] Synthetic owner generator for bulk demo answers (flagged synthetic)
+Decisions: ADR 0022 (2026-12-08): inbox from the API filtered to the organisation, never
+the invitation; owners log in as their organisation (loopback + PKCE); key in the OS
+keychain, certified by B with a one-time code; everything that matters in the main
+process; tests stubbed and full stack; synthetic owner generator.
+
+- [x] SPEC C8 rewritten, ADR 0022 (2026-12-08)
+- [ ] API: `owner` users in Keycloak (synthetic companies) and the public `owner-client`;
+      `GET /api/owner/requests` filtered to the caller's organisation; tests
+- [ ] `apps/owner-client` skeleton: Electron + React + Vite, security settings, preload
+      API, login, key in safeStorage, enrolment with B; packaged build
+- [ ] Inbox (5.1 checks, legal basis, what will be published), answer (split, encrypt,
+      sign, send to A and B), receipts; the outgoing-payload test; Playwright on the app
+- [ ] Synthetic owner generator; `pnpm e2e:stack` on Compose; CI job
 
 ## Phase 7 - Deployment (Kubernetes, Terraform, CD)
 

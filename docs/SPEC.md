@@ -301,9 +301,11 @@ ADR 0005.
   and `count >= k`; otherwise "suppressed: too few contributors".
 - Most demo answers come from a **synthetic owner generator** (flagged synthetic); at least
   one is entered live in the owner client during the demo.
-- A combined result becomes an **observation on the node group**, with the request id as
-  its source (synthetic in the PoC). It constrains the sites in that group the way a trade
-  total constrains a market, and feeds C2 (stock) and C3 (spare capacity) at group level.
+- A combined result **stays with the ministry that asked** (ADR 0022 decision 7): shown on
+  the request, readable only by its tenant, as a synthetic Quantity. It is not written to
+  the shared observation log, which every tenant reads: owners answered one ministry's
+  question under its legal basis. Feeding that ministry's own scenarios (C2 stock, C3 spare
+  capacity at group level) comes later.
 - Known limitation, shown in the UI and ADR 0005: the dominance rule isn't enforced on
   secret-shared data in the PoC.
 
@@ -384,22 +386,49 @@ Acceptance:
 
 ### C8. Owner client (Electron)
 
-The desktop app a company installs to answer requests.
+The desktop app a company installs to answer requests (ADR 0022).
 
-- Login (OIDC, system browser). Organisation key pair (Ed25519) generated on first run and
-  stored in the OS keychain (Electron safeStorage); public key registered via the API.
-- Inbox of requests for the organisation; each shows the issuer, the legal basis, the
-  question, and exactly what will be published ("only the total across at least k
+- **Login** as the organisation: system browser, loopback redirect, PKCE (a public client).
+  The organisation id from the login is the owner id in invitations.
+- **Keys and enrolment:** an Ed25519 key generated on first run in the main process, stored
+  encrypted with the OS keychain (`safeStorage`). The person enters the one-time code from
+  aggregator B's operator once; the client enrols with B and keeps the certificate. The key
+  never passes through the API.
+- **Trust it pins:** the aggregator list and the government keys of the tenants it answers,
+  from its configuration, never from the API.
+- **Inbox** from `GET /api/owner/requests` (requests whose invitation includes this
+  organisation; never the invitation itself). Before showing one, the client runs
+  PROTOCOL.md 5.1; a request that fails is shown as refused, with the reason, and cannot be
+  answered. Each shows the issuer, the legal basis, the question, the unit and maximum, the
+  deadline and exactly what will be published ("only the total across at least k
   organisations").
-- Answer form; on submit: split, encrypt to A and B, sign, send; show a receipt with the
-  request id and submission time. A resubmission before the deadline replaces the answer.
-- Security: contextIsolation, no nodeIntegration, a narrow preload API, CSP, no remote
-  content.
+- **Answer:** on submit the main process scales the value, splits it, encrypts a share to
+  each of A and B, signs both and sends each straight to its aggregator. It shows both
+  receipts (request id, party, time received) and keeps them. A new answer before the
+  deadline replaces the old one, at both aggregators.
+- **Security:** keys, crypto and network in the main process only; the window gets a
+  preload API of four functions (list requests, answer, enrol, receipts); contextIsolation
+  on, nodeIntegration and remote content off, a strict CSP, navigation and new windows
+  refused.
 - Packaged builds for macOS (and Linux in CI).
 
+The **synthetic owner generator** (`pnpm owners:synthetic`) enrols synthetic owners with
+codes from B and answers open requests with made-up values through the same protocol code,
+so a demo reaches k answers.
+
 Acceptance:
-- [ ] Raw value never leaves the main process unencrypted (test on the outgoing payloads).
-- [ ] Playwright drives the Electron app in the end-to-end test.
+- [ ] The API's owner inbox returns only requests inviting the caller's organisation, and
+      never an invitation (tests).
+- [ ] The client refuses a request that fails PROTOCOL.md 5.1 (unsigned, altered, or naming
+      an aggregator not on its list), on the protocol test vectors (test).
+- [ ] Enrolment with a valid code gives a certificate the aggregators accept; the private
+      key is stored only encrypted (tests).
+- [ ] No plaintext value leaves the main process: every outgoing request captured in a
+      test contains no value or share in the clear.
+- [ ] Both receipts verify with the aggregators' listed keys and are kept.
+- [ ] Playwright drives the packaged app (`pnpm e2e`, stubbed services).
+- [ ] Full stack (`pnpm e2e:stack`): analyst request -> client answer + synthetic owners ->
+      deadline -> both results -> combined total on the request, or suppressed below k.
 
 ### C9. Evidence and derived values
 
