@@ -1,0 +1,9 @@
+apiVersion: v2
+name: identity
+description: >-
+  Keycloak for Resilience Map on Kubernetes (ADR 0016, ADR 0023): the instance, its realm and
+  its database, as resources for the Keycloak operator and CloudNativePG. Installed by
+  Terraform with the environment, before our services.
+type: application
+version: 0.1.1
+appVersion: 26.8.2

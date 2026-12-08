@@ -45,12 +45,13 @@
       "redirectUris": [
         "http://localhost:5180/api/auth/callback",
         "http://localhost:5181/api/auth/callback",
-        "http://localhost:8088/api/auth/callback"
+        "http://localhost:8088/api/auth/callback",
+        "http://localhost:8090/api/auth/callback"
       ],
       "webOrigins": [],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:5180/*##http://localhost:5181/*##http://localhost:8088/*"
+        "post.logout.redirect.uris": "http://localhost:5180/*##http://localhost:5181/*##http://localhost:8088/*##http://localhost:8090/*"
       },
       "protocolMappers": [
         {

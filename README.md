@@ -53,6 +53,17 @@ For the Vite dev server (`pnpm --filter @resmap/web dev`, :5180) run the API on 
 with `set -a; . ./.env; set +a; pnpm --filter @resmap/api dev`; add
 `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318` to send its telemetry to the stack.
 
+## On Kubernetes (kind)
+
+```sh
+pnpm kind:up               # Terraform (cluster, operators, Keycloak, monitoring), images, Helm
+pnpm check:isolation:k8s   # each database reachable only from its own operator's pods
+```
+
+The web app is then at http://localhost:8090 (more in `infra/terraform/envs/kind/README.md`).
+Give Docker at least 8 GB and stop the Compose stack first (`docker compose stop`): both on
+one laptop starve each other.
+
 ## Audit log
 
 Every scenario run and opening is written to a per-tenant hash chain; the API writes each

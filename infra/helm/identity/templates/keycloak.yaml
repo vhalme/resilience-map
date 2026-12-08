@@ -1,0 +1,58 @@
+# Keycloak's own database, one CloudNativePG cluster in the identity namespace
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: keycloak-db
+spec:
+  instances: 1
+  bootstrap:
+    initdb: { database: keycloak, owner: keycloak }
+  storage:
+    size: {{ .Values.postgres.storage }}
+---
+# The instance, run by the Keycloak operator. HTTP behind the cluster boundary on kind; the
+# public hostname is the issuer in every token, and services inside reach it by service
+# name (the dynamic back channel), as in Compose.
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: Keycloak
+metadata:
+  name: resmap-keycloak
+spec:
+  instances: 1
+  # No image here: the operator runs its own, the same version (26.8.2). Naming an image
+  # makes the operator treat it as a pre-built one and start it with --optimized, which
+  # the stock image refuses.
+  db:
+    vendor: postgres
+    host: keycloak-db-rw
+    database: keycloak
+    usernameSecret: { name: keycloak-db-app, key: username }
+    passwordSecret: { name: keycloak-db-app, key: password }
+  http:
+    httpEnabled: true
+  hostname:
+    hostname: {{ .Values.hostname }}
+    backchannelDynamic: true
+    strict: false
+  ingress:
+    enabled: false
+---
+apiVersion: k8s.keycloak.org/v2alpha1
+kind: KeycloakRealmImport
+metadata:
+  name: resmap
+spec:
+  keycloakCRName: resmap-keycloak
+  realm: {{- toJson .Values.realm | nindent 4 }}
+---
+# Browsers sign in at the hostname above: on kind, a localhost port
+apiVersion: v1
+kind: Service
+metadata:
+  name: keycloak-public
+spec:
+  type: NodePort
+  selector:
+    app: keycloak
+    app.kubernetes.io/instance: resmap-keycloak
+  ports: [{ name: http, port: 8080, targetPort: 8080, nodePort: {{ .Values.nodePort }} }]

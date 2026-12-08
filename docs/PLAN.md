@@ -231,12 +231,23 @@ OpenTofu-compatible.
       default-deny NetworkPolicies with the allowed paths; NodePorts on localhost (ADR 0023
       revised). `pnpm check:chart`: helm lint --strict, render, kubeconform with the CRD
       catalogue (31 resources valid); `scripts/build-images.sh` (2026-12-08)
-- [ ] Terraform `envs/kind`: cluster, Calico, ingress, CloudNativePG, Keycloak operator,
-      monitoring, namespaces and secrets; step-by-step README (first Terraform)
-- [ ] Deploy script; health and isolation checks in the cluster
-- [ ] CI: images to GHCR, helm lint, kubeconform, terraform fmt/validate; kind deploy on
-      a tag
-- [ ] Terraform `envs/exoscale` (SKS, at-vie-1), code only, costs noted
+- [x] Terraform `envs/kind`: cluster (no default CNI, localhost ports), Calico (CRDs as a
+      manifest: too big for a Helm release), CloudNativePG, the Keycloak operator (all four
+      CRDs of 26.8.2) and Keycloak with the realm (`infra/helm/identity`), Prometheus /
+      Loki / Tempo / Grafana / collector from the Compose configuration, namespaces and
+      secrets from `.env`; step-by-step README (2026-12-08)
+- [x] `pnpm kind:up` (`scripts/kind-up.sh`): from nothing to a running stack in one
+      command (cluster first, then the rest: providers need its address). Live: every
+      endpoint healthy, Ana signs in at localhost:8090, aggregators poll the API in the
+      cluster, the monthly CronJob loaded 12 Comext months from Eurostat;
+      `pnpm check:isolation:k8s`: 11 probes, each database reachable only from its own
+      operator's pods (2026-12-08)
+- [x] CI: Terraform fmt/validate in `pnpm check`; images pushed to GHCR from main; on a
+      tag, kind deploy with health and isolation checks (2026-12-08; not yet run on GitHub,
+      no remote)
+- [x] Terraform `envs/exoscale` (SKS pro, 3 nodes, at-vie-1): code only, validated; what is
+      billed listed, prices left to Exoscale's calculator; shared module and public access
+      noted as the next step (2026-12-08)
 
 ## Phase 8 - LLM: analyst agent and alerts
 

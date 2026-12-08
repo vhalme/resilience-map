@@ -1,0 +1,8 @@
+# Set by Terraform (infra/terraform/envs/kind)
+# The address browsers and tokens use (the issuer); the cluster reaches it by service name
+hostname: http://localhost:8190
+nodePort: 30190
+# The realm (infra/keycloak/resmap-realm.json), passed in whole
+realm: {}
+postgres:
+  storage: 1Gi
