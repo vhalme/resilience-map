@@ -1,6 +1,7 @@
 import type { Aggregator, Logger } from './aggregator.ts';
 import type { ApiClient } from './api-client.ts';
 import { InvitationSchema, RequestSchema } from './messages.ts';
+import { polled } from './telemetry/metrics.ts';
 
 export interface PollSummary {
   taken: number;
@@ -23,7 +24,9 @@ export async function pollOnce(p: {
   const { api, aggregator, log } = p;
   const summary: PollSummary = { taken: 0, refused: 0, closed: 0, posted: 0 };
 
-  for (const item of await api.openRequests()) {
+  const items = await api.openRequests();
+  polled(new Date());
+  for (const item of items) {
     const request = RequestSchema.safeParse(item.request);
     const invitation = InvitationSchema.safeParse(item.invitation);
     if (!request.success || !invitation.success) {
@@ -41,6 +44,7 @@ export async function pollOnce(p: {
   for (const result of await aggregator.unpostedResults()) {
     const out = await api.postResult(result);
     if (out.kind === 'refused') {
+      aggregator.resultRefused();
       // e.g. the API's clock is not yet past the deadline; tried again next round
       log.warn(
         { request_id: result.request_id, status: out.status, error: out.error },

@@ -1,0 +1,77 @@
+# promtool test rules resmap-aggregation.rules.test.yml  (run by `pnpm check:observability`)
+rule_files:
+  - resmap.rules.yml
+
+evaluation_interval: 15s
+
+tests:
+  # AggregatorDown: A keeps beating, B stops after five minutes; only B alerts.
+  - interval: 15s
+    input_series:
+      - series: 'resmap_up{service_name="aggregator-a"}'
+        values: '1x40'
+      - series: 'resmap_up{service_name="aggregator-b"}'
+        values: '1x20 _x20'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: AggregatorDown
+        exp_alerts: []
+      - eval_time: 9m
+        alertname: AggregatorDown
+        exp_alerts:
+          - exp_labels: { severity: critical, service_name: aggregator-b }
+            exp_annotations:
+              summary: Aggregator aggregator-b has sent no heartbeat for over two minutes.
+
+  # AggregatorCannotReachApi: A's last successful poll was at t=0; B's keeps moving.
+  - interval: 1m
+    input_series:
+      - series: 'resmap_aggregator_poll_last_success_seconds{service_name="aggregator-a"}'
+        values: '0x15'
+      - series: 'resmap_aggregator_poll_last_success_seconds{service_name="aggregator-b"}'
+        values: '0+60x15'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: AggregatorCannotReachApi
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: AggregatorCannotReachApi
+        exp_alerts:
+          - exp_labels: { severity: warning, service_name: aggregator-a }
+            exp_annotations:
+              summary: Aggregator aggregator-a has not reached the API for over five minutes.
+
+  # AggregatorResultRefused: two refusals at the deadline stay quiet; an hour of them alerts.
+  - interval: 1m
+    input_series:
+      - series: 'resmap_aggregator_results_total{service_name="aggregator-a", event="refused"}'
+        values: '0 1 2 2x60'
+      - series: 'resmap_aggregator_results_total{service_name="aggregator-b", event="refused"}'
+        values: '0+1x60'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: AggregatorResultRefused
+        exp_alerts:
+          - exp_labels: { severity: warning, service_name: aggregator-b }
+            exp_annotations:
+              summary: The API keeps refusing the result of aggregator aggregator-b.
+
+  # AggregationNotCombined: an inconsistent pair alerts; ok and suppressed never do.
+  - interval: 1m
+    input_series:
+      - series: 'resmap_aggregation_combined_total{service_name="resmap-api", status="ok"}'
+        values: '0+1x30'
+      - series: 'resmap_aggregation_combined_total{service_name="resmap-api", status="suppressed"}'
+        values: '0+1x30'
+      - series: 'resmap_aggregation_combined_total{service_name="resmap-api", status="inconsistent"}'
+        values: '0x10 1x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: AggregationNotCombined
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: AggregationNotCombined
+        exp_alerts:
+          - exp_labels: { severity: warning, status: inconsistent }
+            exp_annotations:
+              summary: A request's results could not be combined (inconsistent).

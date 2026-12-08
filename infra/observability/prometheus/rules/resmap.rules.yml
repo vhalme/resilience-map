@@ -43,3 +43,43 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: No new Eurostat Comext data received for over 45 days.
+
+  - name: resmap-aggregation
+    rules:
+      # One expression per aggregator, so the alert names which one (absent_over_time keeps
+      # the labels of equality matchers).
+      - alert: AggregatorDown
+        expr: |
+          absent_over_time(resmap_up{service_name="aggregator-a"}[1m])
+            or absent_over_time(resmap_up{service_name="aggregator-b"}[1m])
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: Aggregator {{ $labels.service_name }} has sent no heartbeat for over two minutes.
+
+      # Polling every 10 s; five minutes without reaching the API means no new requests are
+      # taken and no results are delivered.
+      - alert: AggregatorCannotReachApi
+        expr: time() - resmap_aggregator_poll_last_success_seconds > 300
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: Aggregator {{ $labels.service_name }} has not reached the API for over five minutes.
+
+      # A refusal right at the deadline is normal (the API's clock may be a moment behind);
+      # refusals for half an hour are not.
+      - alert: AggregatorResultRefused
+        expr: sum by (service_name) (increase(resmap_aggregator_results_total{event="refused"}[10m])) > 0
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: The API keeps refusing the result of aggregator {{ $labels.service_name }}.
+
+      # PROTOCOL.md 6: A and B counted different contributors (inconsistent), or a result did
+      # not add up (rejected) or verify (invalid). Each needs a person: ask owners to resubmit,
+      # or find the faulty party.
+      - alert: AggregationNotCombined
+        expr: sum by (status) (increase(resmap_aggregation_combined_total{status=~"inconsistent|rejected|invalid"}[1h])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: A request's results could not be combined ({{ $labels.status }}).

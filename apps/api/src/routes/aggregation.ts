@@ -15,6 +15,7 @@ import type { z } from 'zod';
 import { ErrorResponse } from '../contracts.ts';
 import type { RequestKeys } from '../requests/keys.ts';
 import type { RequestStore } from '../requests/store.ts';
+import { aggregations } from '../telemetry/metrics.ts';
 
 /**
  * The aggregators' side of the API (PROTOCOL.md 7, ADR 0020 decision 1). Aggregators open
@@ -106,6 +107,7 @@ export function registerAggregationRoutes(
         case 'waiting':
           return reply.code(202).send({ status: 'waiting' });
         case 'combined':
+          aggregations.add(1, { status: outcome.aggregate.status });
           return reply.code(202).send({ status: 'combined' });
       }
     },

@@ -223,16 +223,17 @@ ADR 0005.
 
 Acceptance:
 - [x] No API route returns an individual answer (architecture test + endpoint tests).
-- [ ] Aggregators store no plaintext values (test reads their storage).
-- [ ] Both aggregators pass the shared protocol test vectors.
-- [ ] k suppression and the A/B contributor-set check are tested, including mismatches.
+- [x] Aggregators store no plaintext values (test reads their storage).
+- [x] Both aggregators pass the shared protocol test vectors.
+- [x] k suppression and the A/B contributor-set check are tested, including mismatches.
 - [ ] Unsigned or altered requests are refused by the owner client (test).
 - [ ] A correctly signed request naming an aggregator not on the pinned aggregator list is
       refused by the owner client and by both aggregators (test vector, ADR 0020).
-- [ ] Only owners certified by B count; B certifies only against a valid, unused one-time
+      Aggregators done; the owner client follows in Phase 6.
+- [x] Only owners certified by B count; B certifies only against a valid, unused one-time
       enrolment code (tests).
-- [ ] The API cannot reach either aggregator's database, and A and B cannot reach each
-      other's (test from inside the containers).
+- [x] The API cannot reach either aggregator's database, and A and B cannot reach each
+      other's, nor the API's (`scripts/check-isolation.sh`, by name and by IP, in CI).
 - [ ] Every request, submission receipt and combination is in the audit log.
 
 ### C5. Identity, audit and monitoring
@@ -265,11 +266,11 @@ Acceptance:
       no tenant set, SQL returns no runs (tests).
 - [x] Each scenario run and C4 action writes an audit row; the verifier detects a modified
       row, a deleted newest row and a rewritten chain (against an anchor) (tests).
-- [ ] A Grafana dashboard shows request rate, errors and aggregation status; one alert rule
-      fires in a test (e.g. aggregator B stopped). Done except aggregation status and the
-      aggregator alerts (Phase 5): request rate, errors, latency, anchors and data age are
-      on the dashboard; every rule fires in a promtool test; ApiDown fired live.
-      (C4 actions are audited when C4 exists.)
+- [x] A Grafana dashboard shows request rate, errors and aggregation status; one alert rule
+      fires in a test (e.g. aggregator B stopped). Request rate, errors, latency, anchors,
+      data age, aggregator heartbeats, polls, submissions, results, enrolments and
+      combinations are on the dashboard; every rule fires in a promtool test; ApiDown and
+      AggregatorDown (B stopped) fired live.
 
 ### C6. Alerts (LLM extraction)
 

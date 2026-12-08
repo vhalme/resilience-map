@@ -24,6 +24,15 @@ export const logins = meter.createCounter('resmap.auth.logins', {
 });
 
 /**
+ * Combinations of A's and B's results, by status (PROTOCOL.md 6). `inconsistent` means A and
+ * B counted different contributors; `rejected` and `invalid` mean a result did not add up or
+ * verify. All three raise the alert AggregationNotCombined. No request id: one series each.
+ */
+export const aggregations = meter.createCounter('resmap.aggregation.combined', {
+  description: 'Aggregator result pairs combined, by status',
+});
+
+/**
  * Heartbeat: metrics are pushed, so Prometheus has no target to mark down. The alert
  * "API down" fires when this series stops arriving (ADR 0019, 3).
  */

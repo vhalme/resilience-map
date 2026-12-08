@@ -42,7 +42,8 @@ ministry), `sam` / `sam-local` (analyst, demo stockpiling agency), `adam` / `ada
 | http://localhost:8088 | Web app |
 | http://localhost:8180 | Keycloak (admin console: `admin` / `admin-local`) |
 | http://localhost:3300 | Grafana: dashboard "Resilience Map: API", logs, traces |
-| http://localhost:9090 | Prometheus: metrics and alert rules |
+| http://localhost:9090 | Prometheus: metrics and alert rules (after changing rules: `docker compose restart prometheus`) |
+| http://localhost:3201, :3202 | Aggregators A and B (owners' interface, PROTOCOL.md 7) |
 
 For the Vite dev server (`pnpm --filter @resmap/web dev`, :5180) run the API on the host
 with `set -a; . ./.env; set +a; pnpm --filter @resmap/api dev`; add
@@ -55,6 +56,17 @@ chain's head to its log every 5 minutes (anchors, ADR 0018). Verify:
 
 ```sh
 pnpm audit:verify --loki http://localhost:3101   # hashes, links and anchors
+```
+
+## Aggregators
+
+Aggregators A and B are one service (`services/aggregator`) run as two parties, each with
+its own database and network (ADRs 0020, 0021). They need the protocol keys from
+`pnpm keys:dev`. B's operator issues enrolment codes to owners:
+
+```sh
+pnpm --filter @resmap/aggregator codes issue company:demo-radar-systems   # printed once
+pnpm --filter @resmap/aggregator codes list
 ```
 
 ## Monthly data run
@@ -72,8 +84,13 @@ pnpm check   # format, lint, typecheck, dependency rules, unit and database test
 pnpm e2e     # Playwright + axe (WCAG 2.1 AA) on the web app, API stubbed
 ```
 
-Database tests run when `DATABASE_URL` and `DATABASE_URL_OWNER` are set (they are in CI,
-which fails if they are missing).
+Database tests run when `DATABASE_URL` and `DATABASE_URL_OWNER` are set, the aggregator's
+when `AGGREGATOR_A_DATABASE_URL` is (all are in CI, which fails if they are missing).
+
+```sh
+pnpm check:isolation   # each database reachable only from its own service (needs the
+                       # images: docker compose build)
+```
 
 Data attribution: CEPII BACI (Etalab Open Licence 2.0) and other sources listed in
 `docs/DATA-SOURCES.md`.

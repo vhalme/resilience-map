@@ -7,7 +7,7 @@ obs="$(pwd)"
 
 echo "alert rules (promtool test rules)"
 docker run --rm --entrypoint promtool -v "$obs/prometheus:/etc/prometheus:ro" -w /etc/prometheus/rules \
-  prom/prometheus:v3.16.0 test rules resmap.rules.test.yml resmap-data.rules.test.yml
+  prom/prometheus:v3.16.0 test rules resmap.rules.test.yml resmap-data.rules.test.yml resmap-aggregation.rules.test.yml
 
 echo "prometheus config"
 docker run --rm --entrypoint promtool -v "$obs/prometheus:/etc/prometheus:ro" \

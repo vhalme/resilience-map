@@ -29,6 +29,7 @@ import {
   type Submission,
 } from '@resmap/crypto';
 import type { AggregatorConfig } from './config.ts';
+import * as m from './telemetry/metrics.ts';
 import type { Store, StoredSubmission } from './store.ts';
 
 /**
@@ -82,6 +83,7 @@ export class Aggregator {
     const { config, store, now, log } = this.deps;
     const refused = (reason: string): EnrolOutcome => {
       log.warn({ owner_id: e.owner_id, reason }, 'enrolment refused');
+      m.enrolments.add(1, { outcome: 'refused' });
       return { ok: false, code: 'enrolment_refused' };
     };
     const key = config.certification;
@@ -104,6 +106,7 @@ export class Aggregator {
     );
     if (!certificate) return refused('no unused, unexpired code for this owner');
     log.info({ owner_id: e.owner_id, owner_kid: e.owner_kid }, 'owner certified');
+    m.enrolments.add(1, { outcome: 'certified' });
     return { ok: true, certificate };
   }
 
@@ -122,10 +125,12 @@ export class Aggregator {
     if (!check.ok) {
       this.refused.set(seen, check.code);
       log.warn({ request_id: id, code: check.code }, 'request not taken');
+      m.requests.add(1, { party: config.party, outcome: check.code });
       return check.code;
     }
     const pub = pubs.find((k) => verifyRequest(request, k))!;
     await store.takeRequest({ request, invitation, governmentKid: kidOf(pub), takenAt: now() });
+    m.requests.add(1, { party: config.party, outcome: 'taken' });
     log.info(
       { request_id: id, deadline: request.deadline, invited: invitation.owner_ids.length },
       'request taken',
@@ -135,6 +140,15 @@ export class Aggregator {
 
   /** PROTOCOL.md 5.4: checks a submission, stores its ciphertext, returns a signed receipt. */
   async submit(s: Submission): Promise<SubmitOutcome> {
+    const out = await this.check(s);
+    m.submissions.add(1, {
+      party: this.deps.config.party,
+      outcome: out.ok ? 'accepted' : out.code,
+    });
+    return out;
+  }
+
+  private async check(s: Submission): Promise<SubmitOutcome> {
     const { config, store, now } = this.deps;
     const receivedAt = now();
     const taken = await store.getRequest(s.request_id);
@@ -187,6 +201,7 @@ export class Aggregator {
         const result = await store.closeRequest(id, (subs) => this.compute(id, subs), now());
         if (result) {
           results.push(result);
+          m.results.add(1, { party: this.party, event: 'computed' });
           log.info({ request_id: id, count: result.count }, 'result computed, shares deleted');
         }
       } catch (err) {
@@ -201,7 +216,13 @@ export class Aggregator {
   }
 
   markPosted(requestId: string): Promise<void> {
+    m.results.add(1, { party: this.party, event: 'posted' });
     return this.deps.store.markPosted(requestId, this.deps.now());
+  }
+
+  /** The API did not take a result this round (it is tried again next round). */
+  resultRefused(): void {
+    m.results.add(1, { party: this.party, event: 'refused' });
   }
 
   private async compute(requestId: string, subs: StoredSubmission[]): Promise<Result> {

@@ -121,8 +121,14 @@ service as A under another operator, superseding ADR 0007 (Kotlin B).
       `codes issue|list` CLI. Both parties pass the vectors; their results combine to the
       vectors' total; a race test gives one certificate per code. B in compose with its own
       database (host port 5439) and network (2026-12-08)
-- [ ] Compose: two aggregator databases on separate networks; reachability test;
-      dashboards and alerts for the aggregators
+- [x] Compose: each database on a network only its own service joins (the API's too);
+      `scripts/check-isolation.sh` probes by name and IP from one-off containers, with
+      controls, in CI. Aggregators send OpenTelemetry (heartbeat, polls, submissions and
+      results by outcome, enrolments; never ids or values) and the API counts combinations
+      by status; alerts AggregatorDown, AggregatorCannotReachApi, AggregatorResultRefused,
+      AggregationNotCombined with promtool tests; dashboard panels; AggregatorDown fired
+      live. Also fixed: an idle database connection dying (Postgres restart) ended the
+      process, in the API and the aggregators (2026-12-08)
 
 ## Phase 5b - Corporate platform stand-in (Kotlin), site inventory
 
