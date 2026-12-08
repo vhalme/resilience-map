@@ -80,7 +80,11 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    exclude: { path: '(^|/)(dist|coverage|playwright-report|test-results)/' },
+    // Our own build output only: a bare '/dist/' would also hide packages whose entry point
+    // is in node_modules/<pkg>/dist (kysely), and with them the rules about who imports them
+    exclude: {
+      path: '^(apps|packages|services)/[^/]+/(dist|coverage|playwright-report|test-results)/',
+    },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.base.json' },
     enhancedResolveOptions: {
