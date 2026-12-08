@@ -27,19 +27,23 @@ export const STOCK_HIGH = 1.3;
 
 /**
  * The central run plus a low and a high run with less and more stock. Every value then has
- * a range: its lowest and highest across the three runs.
+ * a range: its lowest and highest across the three runs. A site with its own bounds (a
+ * reported reading, SPEC C2a) uses them; every other site and market is scaled by
+ * STOCK_LOW and STOCK_HIGH.
  */
 export function simulateWithBounds(input: SimInput): BoundsRun {
-  const scaled = (f: number): SimInput => ({
-    ...input,
-    sites: input.sites.map((s) => ({ ...s, stock: s.stock * f })),
-    markets: input.markets.map((m) => ({ ...m, stock: (m.stock ?? 0) * f })),
-  });
-  return {
-    central: simulate(input),
-    low: simulate(scaled(STOCK_LOW)),
-    high: simulate(scaled(STOCK_HIGH)),
+  const bound = (side: 'low' | 'high'): SimInput => {
+    const f = side === 'low' ? STOCK_LOW : STOCK_HIGH;
+    return {
+      ...input,
+      sites: input.sites.map((s) => ({
+        ...s,
+        stock: (side === 'low' ? s.stockLow : s.stockHigh) ?? s.stock * f,
+      })),
+      markets: input.markets.map((m) => ({ ...m, stock: (m.stock ?? 0) * f })),
+    };
   };
+  return { central: simulate(input), low: simulate(bound('low')), high: simulate(bound('high')) };
 }
 
 /** [lowest, central, highest] of one value across the three runs. */

@@ -230,10 +230,10 @@ Acceptance:
 - [x] Ingest stores consented, mapped readings as above and drops the rest with their
       reason; no reading without consent reaches the database (test against Postgres);
       re-running adds nothing.
-- [ ] Rule tests: latest reading by `as_of` among those received by T; half-width 5% at
+- [x] Rule tests: latest reading by `as_of` among those received by T; half-width 5% at
       age 0, 19% at 4 weeks; not used after 13 weeks; confidence unchanged by age.
-- [ ] A run with no readings gives exactly today's results (test).
-- [ ] A site with a reading starts the run with that stock and its own bounds; a saved run
+- [x] A run with no readings gives exactly today's results (test).
+- [x] A site with a reading starts the run with that stock and its own bounds; a saved run
       reopens with the same readings even after newer ones arrive (test).
 - [ ] The UI shows per site whether stock is reported or assumed, the reading's date, age
       and consent; reported figures are marked synthetic.

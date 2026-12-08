@@ -35,6 +35,12 @@ export interface SimSite {
   demand: number;
   /** stock at week 0, kg */
   stock: number;
+  /**
+   * Stock at week 0 in the low and high runs, when the site has its own bounds (a reported
+   * reading, SPEC C2a); otherwise the runs scale `stock` by STOCK_LOW and STOCK_HIGH.
+   */
+  stockLow?: number;
+  stockHigh?: number;
   priority: boolean;
   outputTo?: string;
   /** output per unit used (gallium content basis: 1) */

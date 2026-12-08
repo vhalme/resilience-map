@@ -113,6 +113,29 @@ export async function latestCoveredMonths(
  * Newest value per node and field for a material (e.g. USGS production and capacity),
  * newest period first, as known at `asOf`.
  */
+/** A site's stock reading with its source's name (SPEC C2a). */
+export type StockObservation = Observation & { source_name: string };
+
+/**
+ * The latest stock reading per site, by the day counted, among those received by `asOf`
+ * and counted by then (vintages; rule `stock/site` v1 in @resmap/domain decides its use).
+ */
+export async function latestSiteStock(
+  db: Kysely<Database>,
+  q: { material: string; asOf: Date },
+): Promise<StockObservation[]> {
+  const result = await sql<StockObservation>`
+    SELECT DISTINCT ON (o.subject_id) o.*, s.name AS source_name
+    FROM observation o JOIN node n ON n.id = o.subject_id JOIN source s ON s.id = o.source_id
+    WHERE o.subject_kind = 'node' AND n.kind = 'site'
+      AND o.field = 'stock' AND o.material_id = ${q.material}
+      AND o.received_at <= ${q.asOf}
+      AND o.period_start <= ${q.asOf}::date
+    ORDER BY o.subject_id, o.period_start DESC, o.received_at DESC, o.id DESC
+  `.execute(db);
+  return result.rows;
+}
+
 export async function latestNodeValues(
   db: Kysely<Database>,
   q: { material: string; fields: string[]; asOf?: Date },

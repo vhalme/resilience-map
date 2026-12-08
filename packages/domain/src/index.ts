@@ -7,3 +7,4 @@ export * from './simulate.ts';
 export * from './scenario.ts';
 export * from './reexport.ts';
 export * from './substitution.ts';
+export * from './stock.ts';

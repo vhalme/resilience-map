@@ -26,6 +26,30 @@ describe('simulateWithBounds', () => {
     expect(r.high.timeToSurvive.s).toBe(5); // 52 kg
   });
 
+  it('a site with its own bounds uses them; the others keep the shared factors', () => {
+    const r = simulateWithBounds({
+      ...input,
+      sites: [
+        ...input.sites,
+        {
+          id: 'r',
+          drawsFrom: 'ga',
+          demand: 10,
+          stock: 40,
+          stockLow: 39,
+          stockHigh: 61,
+          priority: false,
+        },
+      ],
+    });
+    expect(r.low.weeks[0]!.sites.r!.stock).toBeLessThan(39);
+    expect([r.low.timeToSurvive.r, r.central.timeToSurvive.r, r.high.timeToSurvive.r]).toEqual([
+      3, 4, 6,
+    ]);
+    // the site without bounds is unchanged by its neighbour's
+    expect([r.low.timeToSurvive.s, r.high.timeToSurvive.s]).toEqual([2, 5]);
+  });
+
   it('spreads a value into an ordered range', () => {
     expect(spread(5, 7, 3)).toEqual([3, 5, 7]);
   });

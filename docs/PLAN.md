@@ -154,7 +154,14 @@ consent for the deployment cross.
       with its cursor). Tests: the contract's examples, consent first, and against Postgres
       that nothing unconsented is stored and a re-read adds nothing. Live: 11 readings for
       plant A stored, 22 dropped (2026-12-08)
-- [ ] Scenario and screens use the readings; which sites have reported stock is visible
+- [x] Scenario engine and API (`scenario-engine@2`): rule `stock/site@1` in the domain
+      (pure, tested); sites with a reading start from it with their own low and high bounds,
+      the rest keep weeks of cover x 0.7 / 1.3; each site's `initialStock` says reported
+      (reading date, age, consent) or assumed (and why). Live, China stop for Germany:
+      plant A from its reported 770 kg runs short in week 13 (10-15), plant B on the
+      assumption in week 9 (6-16); as of 2027-03-15 plant A's reading is too old and it
+      falls back, saying so (2026-12-08)
+- [ ] Screens: per site reported or assumed, the reading's date, age and consent
 
 ## Phase 6 - Owner client (Electron)
 

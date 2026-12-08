@@ -22,6 +22,7 @@ const noData: ObservationReader = {
   countryGraph: () => Promise.resolve({ nodes: [], edges: [], foreign: [] }),
   latestCoveredMonths: () => Promise.resolve([]),
   latestNodeValues: () => Promise.resolve([]),
+  latestSiteStock: () => Promise.resolve([]),
   latestForMonths: () => Promise.resolve([]),
   insertScenarioRun: (r) => Promise.resolve(r.id),
   getScenarioRun: () => Promise.resolve(undefined),

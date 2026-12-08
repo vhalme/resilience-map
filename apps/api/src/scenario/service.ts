@@ -1,9 +1,14 @@
-import type { CountryNode, GraphEdge, GraphNode, Observation } from '@resmap/db';
+import type { CountryNode, GraphEdge, GraphNode, Observation, StockObservation } from '@resmap/db';
 import {
   customerShare,
   materialStages,
   originShares,
   rampSchedule,
+  siteStock,
+  STOCK_HIGH,
+  STOCK_LOW,
+  STOCK_RULE,
+  type SiteStock,
   type TracedShare,
   simulateWithBounds,
   spread,
@@ -21,7 +26,8 @@ import type { Quantity, ScenarioRequestBody, ScenarioResponseBody } from '@resma
  * same data and request always give the same result (reproducibility, principle 7).
  */
 
-export const ENGINE_VERSION = 'scenario-engine@1';
+/** @2: a site's stock comes from its consented reading where there is one (SPEC C2a) */
+export const ENGINE_VERSION = 'scenario-engine@2';
 const TRADE_SOURCE = 'eurostat-comext';
 const BASELINE_MONTHS = 12;
 const DEFAULT_STOCK_WEEKS = 4;
@@ -43,6 +49,10 @@ export interface ScenarioData {
   trade: Observation[];
   /** newest production and capacity per producing node (USGS), for substitution */
   capacity: Observation[];
+  /** the latest stock reading per site known at the run date (SPEC C2a) */
+  stock: StockObservation[];
+  /** the run date: readings age relative to it */
+  asOf: Date;
 }
 
 export interface ScenarioSource {
@@ -56,6 +66,7 @@ export interface ScenarioSource {
   }): Promise<Observation[]>;
   countryGraph(country: string): Promise<ScenarioData['graph']>;
   materialLinks(): Promise<{ from: string; to: string }[]>;
+  latestSiteStock(q: { material: string; asOf: Date }): Promise<StockObservation[]>;
   latestCoveredMonths(q: {
     sourceId: string;
     material: string;
@@ -105,7 +116,8 @@ export async function loadScenarioData(
     fields: ['capacity', 'production'],
     asOf,
   });
-  return { graph, links, months, volumes, trade, capacity };
+  const stock = await src.latestSiteStock({ material: req.material, asOf });
+  return { graph, links, months, volumes, trade, capacity, stock, asOf };
 }
 
 interface SubstituteSource {
@@ -134,6 +146,8 @@ interface Built {
   weekly: Map<string, number>;
   syntheticEdges: Set<string>;
   confidence: number;
+  /** each simulated site's starting stock: a reading under the rule, or the assumption */
+  stock: Map<string, { choice: SiteStock; assumedWeeks: number; observation?: StockObservation }>;
 }
 
 /** Simulation input from the stored network: 12-month mean volumes as weekly baselines. */
@@ -181,6 +195,15 @@ export function buildInput(data: ScenarioData, req: ScenarioRequestBody): Built 
   );
 
   const stockWeeks = (key: string, fallback: number) => req.stockWeeks[key] ?? fallback;
+  const readings = data.stock.map((o) => ({
+    id: String(o.id),
+    siteId: o.subject_id,
+    kg: o.p50,
+    asOf: o.period_start,
+    receivedAt: new Date(o.received_at),
+    trust: o.trust,
+  }));
+  const stock: Built['stock'] = new Map();
   const names: Built['names'] = new Map();
   const sites: SimSite[] = [];
   for (const s of graph.nodes.filter((n) => n.kind === 'site')) {
@@ -190,11 +213,20 @@ export function buildInput(data: ScenarioData, req: ScenarioRequestBody): Built 
       (e) => e.kind === 'output' && e.from_node === s.id && marketIds.has(e.to_node),
     );
     const demand = weekly.get(draw.id) ?? 0;
+    const assumedWeeks = stockWeeks(s.sector_id ?? '', DEFAULT_STOCK_WEEKS);
+    const choice = siteStock(s.id, readings, data.asOf);
+    const observation =
+      choice.kind === 'reported' || choice.reason === 'too_old'
+        ? data.stock.find((o) => String(o.id) === choice.reading.id)
+        : undefined;
+    stock.set(s.id, { choice, assumedWeeks, ...(observation ? { observation } : {}) });
     sites.push({
       id: s.id,
       drawsFrom: draw.from_node,
       demand,
-      stock: demand * stockWeeks(s.sector_id ?? '', DEFAULT_STOCK_WEEKS),
+      ...(choice.kind === 'reported'
+        ? { stock: choice.kg, stockLow: choice.low, stockHigh: choice.high }
+        : { stock: demand * assumedWeeks }),
       priority: s.sector_priority ?? false,
       outputTo: output?.to_node,
     });
@@ -328,6 +360,7 @@ export function buildInput(data: ScenarioData, req: ScenarioRequestBody): Built 
     weekly,
     syntheticEdges,
     confidence,
+    stock,
   };
 }
 
@@ -397,6 +430,62 @@ export function runScenario(
       runs.high.weeks[week]!.sites[id]![field],
     );
 
+  /** Where a site's stock at week 0 comes from (SPEC C2a): a reading, or the assumption. */
+  const initialStock = (s: SimSite, synthetic: boolean) => {
+    const st = built.stock.get(s.id);
+    const c = st?.choice;
+    const o = st?.observation;
+    const age = (weeks: number) => Math.round(weeks * 10) / 10;
+    if (c?.kind === 'reported' && o)
+      return {
+        kind: 'reported' as const,
+        stock: {
+          p10: c.low,
+          p50: c.kg,
+          p90: c.high,
+          unit: 'kg',
+          confidence: o.trust,
+          basis: o.basis,
+          synthetic: o.synthetic,
+          source: { id: o.source_id, name: o.source_name },
+          period: { start: o.period_start, end: o.period_end, fromSource: o.period_from_source },
+          receivedAt: new Date(o.received_at).toISOString(),
+        },
+        rule: STOCK_RULE.version,
+        reading: {
+          observationId: String(o.id),
+          asOf: o.period_start,
+          ageWeeks: age(c.ageWeeks),
+          consentRef: o.consent_ref,
+          used: true,
+        },
+        note: null,
+      };
+    const weeks = st?.assumedWeeks ?? DEFAULT_UNATTRIBUTED_WEEKS;
+    const tooOld = c?.kind === 'assumed' && c.reason === 'too_old' ? c : null;
+    return {
+      kind: 'assumed' as const,
+      stock: {
+        ...q([s.stock * STOCK_LOW, s.stock, s.stock * STOCK_HIGH], 'kg', synthetic, 0),
+        source: { id: 'assumption:stock-weeks', name: `Assumption: ${weeks} weeks of cover` },
+      },
+      rule: 'assumption',
+      reading:
+        tooOld && o
+          ? {
+              observationId: String(o.id),
+              asOf: o.period_start,
+              ageWeeks: age(tooOld.ageWeeks),
+              consentRef: o.consent_ref,
+              used: false,
+            }
+          : null,
+      note: tooOld
+        ? `reading of ${tooOld.reading.asOf} too old (${age(tooOld.ageWeeks)} weeks; limit ${STOCK_RULE.maxAgeWeeks})`
+        : null,
+    };
+  };
+
   const sites = built.input.sites.map((s) => {
     const info = built.names.get(s.id)!;
     const tts = [runs.central, runs.low, runs.high].map((r) => r.timeToSurvive[s.id] ?? null);
@@ -425,6 +514,7 @@ export function runScenario(
           ? null
           : q(spread(ttrWeeks[0], ttrWeeks[1], ttrWeeks[2]), 'weeks', info.synthetic, null),
       qualifiedFromWeek: s.qualifiedFromWeek ?? 0,
+      initialStock: initialStock(s, info.synthetic),
       weeks: runs.central.weeks.map((w) => ({
         week: w.week,
         received: q(siteValue(w.week, s.id, 'received'), 'kg/week', info.synthetic, w.week),

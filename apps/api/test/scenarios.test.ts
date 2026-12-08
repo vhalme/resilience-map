@@ -1,4 +1,11 @@
-import type { CountryNode, GraphEdge, GraphNode, Observation, ScenarioRun } from '@resmap/db';
+import type {
+  CountryNode,
+  GraphEdge,
+  GraphNode,
+  Observation,
+  ScenarioRun,
+  StockObservation,
+} from '@resmap/db';
 import { parseTradeEdge } from '@resmap/db';
 import { ScenarioRequest, ScenarioResponse, type ScenarioResponseBody } from '@resmap/shared';
 import { describe, expect, it } from 'vitest';
@@ -111,6 +118,9 @@ const trade = months.flatMap((m) => [
   tradeObs('market:JP:gallium->market:DE:gallium', 100, m),
 ]);
 
+/** Stock readings the reader knows (SPEC C2a); tests set and reset them. */
+let stockReadings: StockObservation[] = [];
+
 const stored = new Map<string, ScenarioRun>();
 const reader: ObservationReader = {
   latest: () => Promise.resolve(undefined),
@@ -126,6 +136,9 @@ const reader: ObservationReader = {
   countryGraph: () => Promise.resolve({ nodes, edges, foreign }),
   latestCoveredMonths: () => Promise.resolve(months),
   latestNodeValues: () => Promise.resolve([]),
+  // Mirrors the database: only readings received by the run date
+  latestSiteStock: (q) =>
+    Promise.resolve(stockReadings.filter((o) => new Date(o.received_at) <= q.asOf)),
   latestForMonths: () => Promise.resolve(edges.flatMap((e) => months.map((m) => obs(e.id, m)))),
   insertScenarioRun: (r) => {
     stored.set(r.id, {
@@ -336,5 +349,108 @@ describe('reproducibility (SPEC C2: reopening recomputes identical results)', ()
 
     const reopened = await testApp(reader).inject(`/api/scenarios/${body.id}`);
     expect(reopened.json()).toEqual(run.result);
+  });
+});
+
+describe('reported site stock (SPEC C2a)', () => {
+  // A consented reading for the plant, as ingest stores it; the run is as of 2026-11-27
+  const reading = (asOf: string, kg: number, received: string): StockObservation => ({
+    ...obs('market:CN:gallium->market:DE:gallium', '2026-09-01'),
+    id: `stock-${asOf}-${received}`,
+    subject_kind: 'node',
+    subject_id: 'site:plant',
+    field: 'stock',
+    p10: kg,
+    p50: kg,
+    p90: kg,
+    unit: 'kg',
+    period_start: asOf,
+    period_end: asOf,
+    received_at: new Date(received),
+    source_id: 'company:demo@platform',
+    source_name: 'Demo Co, via the supply-chain platform (synthetic stand-in)',
+    trust: 0.8,
+    synthetic: true,
+    consent_ref: 'consent-demo-1',
+    external_id: `platform:${asOf}`,
+  });
+  const site = (b: ScenarioResponseBody, id: string) => b.sites.find((s) => s.id === id)!;
+  const run = async (readings: StockObservation[]) => {
+    stockReadings = readings;
+    try {
+      return (await post(request)).body;
+    } finally {
+      stockReadings = [];
+    }
+  };
+
+  it('with no readings, every site is assumed with the shared bounds: today’s run', async () => {
+    const body = await run([]);
+    for (const s of body.sites) {
+      expect(s.initialStock).toMatchObject({ kind: 'assumed', reading: null, note: null });
+      expect(s.initialStock!.stock.p10).toBeCloseTo(s.initialStock!.stock.p50 * 0.7);
+      expect(s.initialStock!.stock.p90).toBeCloseTo(s.initialStock!.stock.p50 * 1.3);
+    }
+    // the same as before C2a: 4 weeks of cover, short from week 5 (see the first test)
+    expect(site(body, 'site:plant').timeToSurvive!.p50).toBe(5);
+  });
+
+  it('a consented reading sets that site’s starting stock and its own bounds', async () => {
+    const without = await run([]);
+    const body = await run([reading('2026-11-20', 500, '2026-11-21T08:00:00Z')]);
+    const plant = site(body, 'site:plant');
+    expect(plant.initialStock).toMatchObject({
+      kind: 'reported',
+      rule: 'stock/site@1',
+      reading: { asOf: '2026-11-20', ageWeeks: 1, consentRef: 'consent-demo-1', used: true },
+      note: null,
+    });
+    const q = plant.initialStock!.stock;
+    expect([q.p50, q.basis, q.confidence, q.synthetic]).toEqual([500, 'reported', 0.8, true]);
+    expect(q.p10).toBeCloseTo(500 * 0.88);
+    expect(q.p90).toBeCloseTo(500 * 1.12);
+    expect(q.source.name).toContain('via the supply-chain platform');
+    expect(plant.weeks[0]!.stock.p10).toBeGreaterThan(0);
+    // 500 kg is about 8 weeks of the plant's 60 kg/week: it runs short later than assumed
+    expect(plant.timeToSurvive!.p50).toBeGreaterThan(5);
+    // the other gallium buyers are untouched (wafer buyers are not: they buy the plant's
+    // output, which its larger stock keeps going for longer)
+    const other = site(body, 'unattributed:market:DE:gallium');
+    expect(other.weeks).toEqual(site(without, other.id).weeks);
+    expect(site(body, 'site:radar').initialStock!.kind).toBe('assumed');
+  });
+
+  it('a reading older than 13 weeks is not used, and the run says why', async () => {
+    const body = await run([reading('2026-08-20', 500, '2026-08-21T08:00:00Z')]);
+    const plant = site(body, 'site:plant');
+    expect(plant.initialStock).toMatchObject({
+      kind: 'assumed',
+      reading: { asOf: '2026-08-20', used: false },
+    });
+    expect(plant.initialStock!.note).toMatch(/too old/);
+    expect(plant.timeToSurvive!.p50).toBe(5);
+  });
+
+  it('a reading received after the run date is not used', async () => {
+    const body = await run([reading('2026-11-20', 500, '2026-11-28T08:00:00Z')]);
+    expect(site(body, 'site:plant').initialStock!.kind).toBe('assumed');
+  });
+
+  it('a saved run reopens with the readings it had, even after newer ones arrive', async () => {
+    stockReadings = [reading('2026-11-20', 500, '2026-11-21T08:00:00Z')];
+    try {
+      const { body } = await post(request);
+      stockReadings.push(reading('2026-11-26', 900, '2026-12-01T08:00:00Z'));
+      const assumptions = ScenarioRequest.parse(stored.get(body.id)!.assumptions);
+      const asOf = new Date(assumptions.asOf!);
+      const again = runScenario(await loadScenarioData(reader, assumptions, asOf), assumptions, {
+        id: body.id,
+        asOf,
+      });
+      expect(JSON.parse(JSON.stringify(again))).toEqual(stored.get(body.id)!.result);
+      expect(site(again, 'site:plant').initialStock!.stock.p50).toBe(500);
+    } finally {
+      stockReadings = [];
+    }
   });
 });

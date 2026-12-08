@@ -44,6 +44,29 @@ export const ScenarioRequest = z.object({
 
 const Week = plainNumber('week index from the scenario start');
 
+/**
+ * Where a site's stock at week 0 comes from (SPEC C2a): a company's consented reading under
+ * rule `stock/site@1`, or the weeks-of-cover assumption. `stock`'s p10 / p90 are what the
+ * low and high runs start with.
+ */
+const InitialStock = z.object({
+  kind: z.enum(['reported', 'assumed']),
+  stock: QuantitySchema,
+  rule: z.string(),
+  /** the reading behind it, or the one too old to use; null when the site has none */
+  reading: z
+    .object({
+      observationId: z.string(),
+      asOf: z.iso.date(),
+      ageWeeks: plainNumber('age of the reading at the run date, in weeks'),
+      consentRef: z.string().nullable(),
+      used: z.boolean(),
+    })
+    .nullable(),
+  /** why a reading was not used */
+  note: z.string().nullable(),
+});
+
 const SiteResult = z.object({
   id: z.string(),
   name: z.string(),
@@ -62,6 +85,8 @@ const SiteResult = z.object({
   timeToRecover: QuantitySchema.nullable(),
   /** first week this buyer may use substitute supply */
   qualifiedFromWeek: plainNumber('qualification: first week a new source is usable'),
+  /** absent in runs saved before scenario-engine@2 */
+  initialStock: InitialStock.optional(),
   weeks: z.array(
     z.object({
       week: Week,
