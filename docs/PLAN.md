@@ -284,7 +284,16 @@ main/nightly with cost recorded; Commission press releases as the news source.
       `.github/workflows/agent-eval.yml`: main, nightly and by hand; skipped without the
       `ANTHROPIC_API_KEY` secret; stack test, ingest, then the eval with a $1.50 cap.
       Not yet run on GitHub (no remote) (2026-12-08)
-- [ ] C6 alerts: news extraction (event type, country, product) marked inferred; eval set
+- [x] C6 extraction (`ingest/src/resmap_ingest/news.py`): Sonnet 5.5, effort low, structured
+      outputs; code checks each event (verbatim quote, figures in the quote, dates in the
+      text) and maps it to an alert, plus an observation only for a stated figure. Eval set
+      `ingest/eval/news/items.json`: 20 labelled items, 14 synthetic and 6 verbatim
+      Commission excerpts (CC BY 4.0). First live run: relevance 20/20, F1 1.00, figures and
+      dates exact, $0.075 (`resmap-ingest news-eval`); per PR the recording is re-scored
+      through the checks. A perfect first score suggests the set is too easy: harder items
+      next (2026-12-08)
+- [ ] C6 storage (`news_item`, `alert`), `resmap-ingest news <dir>`, the Alerts screen with
+      Open as scenario, e2e test
 
 ## Phase 9 - Polish
 

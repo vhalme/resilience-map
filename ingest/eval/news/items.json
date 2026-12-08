@@ -1,0 +1,469 @@
+{
+  "about": "C6 extraction eval set (SPEC C6, ADR 0024). Real items: verbatim excerpts of European Commission press material, CC BY 4.0 (Decision 2011/833/EU), attribution per item. Synthetic items are flagged and invented for testing; they describe no real event.",
+  "items": [
+    {
+      "id": "ec-ip-23-1661",
+      "source": {
+        "id": "ec-press",
+        "name": "European Commission, press releases",
+        "licence": "CC BY 4.0"
+      },
+      "synthetic": false,
+      "title": "Critical Raw Materials: ensuring secure and sustainable supply chains for EU's green and digital future",
+      "published": "2023-03-16",
+      "url": "https://ec.europa.eu/commission/presscorner/detail/en/ip_23_1661",
+      "text": "Today, the Commission proposes a comprehensive set of actions to ensure the EU's access to a secure, diversified, affordable and sustainable supply of critical raw materials. Critical raw materials are indispensable for a wide set of strategic sectors including the net zero industry, the digital industry, aerospace, and defence sectors. While demand for critical raw materials is projected to increase drastically, Europe heavily relies on imports, often from quasi-monopolistic third country suppliers. The EU needs to mitigate the risks for supply chains related to such strategic dependencies to enhance its economic resilience, as highlighted by shortages in the aftermath of the Covid-19 and the energy crisis following Russia's invasion of Ukraine. This can put at risk the EU's efforts to meet its climate and digital objectives. The Regulation and Communication on critical raw materials adopted today leverage the strengths and opportunities of the Single Market and the EU's external partnerships to diversify and enhance the resilience of EU critical raw material supply chains. The Critical Raw Materials Act also improves the EU capacity to monitor and mitigate risks of disruptions and enhances circularity and sustainability. President of the European Commission, Ursula von der Leyen said: “This Act will bring us closer to our climate ambitions.",
+      "excerpt": "Verbatim excerpt (contiguous sentences) of the press release; extracted fields by Resilience Map.",
+      "label": {
+        "relevant": false,
+        "events": []
+      },
+      "note": "Raw-material policy news with no gallium supply event."
+    },
+    {
+      "id": "ec-ip-26-2113",
+      "source": {
+        "id": "ec-press",
+        "name": "European Commission, press releases",
+        "licence": "CC BY 4.0"
+      },
+      "synthetic": false,
+      "title": "Commission selects 46 new Strategic Projects to bolster the EU's supply of critical raw materials",
+      "published": "2026-10-09",
+      "url": "https://ec.europa.eu/commission/presscorner/detail/en/ip_26_2113",
+      "text": "To strengthen EU supply chains and diversify sources of critical raw materials, the European Commission today announced that it has selected 46 new Strategic Projects across 16 Member States. The projects will contribute to the benchmarks set in the Critical Raw Materials Act (CRMA) that by 2030 EU capacity meets at least 10% of the EU's annual consumption for extraction, 40% for processing, and 25% for recycling of strategic raw materials to enhance competitiveness, develop greater resilience and be less dependent on any single supplier. The new Strategic Projects are located in Belgium, Bulgaria, Estonia, Finland, France, Germany, Greece, Italy, Lithuania, the Netherlands, Poland, Portugal, Romania, Slovakia, Spain, and Sweden. They were selected from 102 applications received in the call for applications that concluded earlier this year. The projects cover different stages of the raw materials value chain: eight are on extraction, 11 on processing, and 19 are recycling projects. In addition, there are eight integrated projects: three that combine extraction and processing, and five that combine processing and recycling, supporting the EU's integrated value chain approach. The projects cover 15 of the 17 strategic raw materials under the CRMA. The projects will strengthen European value chains in batteries, defence and aerospace, and permanent magnets.",
+      "excerpt": "Verbatim excerpt (contiguous sentences) of the press release; extracted fields by Resilience Map.",
+      "label": {
+        "relevant": false,
+        "events": []
+      },
+      "note": "Raw-material policy news with no gallium supply event."
+    },
+    {
+      "id": "ec-statement-26-2122",
+      "source": {
+        "id": "ec-press",
+        "name": "European Commission, press releases",
+        "licence": "CC BY 4.0"
+      },
+      "synthetic": false,
+      "title": "Joint Statement at the second meeting of the EU-China Trade and Investment Consultations",
+      "published": "2026-10-09",
+      "url": "https://ec.europa.eu/commission/presscorner/detail/en/statement_26_2122",
+      "text": "The two sides agreed to explore how investment can bring more benefits to their economies and to discuss future-oriented cooperation. Export controls 11. The two sides reaffirmed the need to further strengthen the EU-China Export Control Dialogue, and welcomed increased exchanges and communication on respective export control policies, including through guidance, outreach and trainings. 12. The two sides agreed on the importance of improving predictability and stability for global industrial supply chains. China is willing to continue facilitating export licenses for the supply of rare earths and permanent magnets to the EU through the fast-track mechanism. The EU side will continue to work with Member State authorities to facilitate specific priority licences to China among dual-use sectors. 13. The two sides reaffirmed their objective to work toward addressing issues of concern in the field of export controls and discussed the possibility to investigate structural facilitation measures for compliant dual-use exports between the EU and China. 14. The two sides reached an understanding in the context of the Export Control Dialogue to provide advance warning and to improve the transparency of listing and delisting procedures, and supported steps to delist entities, consistently with their applicable legislation. IPR 15. The EU and China have engaged in resolving systemic intellectual property related concerns with some progress.",
+      "excerpt": "Verbatim excerpt (contiguous sentences) of the press release; extracted fields by Resilience Map.",
+      "label": {
+        "relevant": false,
+        "events": []
+      },
+      "note": "Raw-material policy news with no gallium supply event."
+    },
+    {
+      "id": "ec-speech-23-5851",
+      "source": {
+        "id": "ec-press",
+        "name": "European Commission, press releases",
+        "licence": "CC BY 4.0"
+      },
+      "synthetic": false,
+      "title": "Speech by President von der Leyen at the European China Conference 2023",
+      "published": "2023-11-16",
+      "url": "https://ec.europa.eu/commission/presscorner/detail/en/speech_23_5851",
+      "text": "More and more, the imperative for security and control on the economy trumps the logic of free markets and open trade. These domestic trends in China are coupled with a more assertive posture abroad, including here in Europe. China has increasingly resorted to trade coercion, boycotts of European goods, and export controls on critical raw materials. Just think about the recent preparation of potential export restrictions on gallium and germanium, which are essential for goods like semiconductors and solar panels. This shows that while we do not want to decouple from China, we do need to de-risk parts of our relationship. And we are building our de-risking strategy upon three pillars. First, defence of our legitimate economic interests. Second, dialogue to address our differences. And third, diversification with our partners. On the defence of our interests, our work begins right here at home. European industries and tech companies like global competition. They know that it is good for business. It creates good jobs here in Europe. And we are working to strengthen our own competitiveness. Competition is an invitation to sharpen our saw. It should bring out the best in us. But competition is only true as long as it is fair.",
+      "excerpt": "Verbatim excerpt (contiguous sentences) of the press release; extracted fields by Resilience Map.",
+      "label": {
+        "relevant": true,
+        "events": []
+      },
+      "note": "Labelled by the text: it speaks of the 'preparation of potential export restrictions' on gallium, which reports no measure in force, so relevant with no event (as s14)."
+    },
+    {
+      "id": "ec-speech-25-2515",
+      "source": {
+        "id": "ec-press",
+        "name": "European Commission, press releases",
+        "licence": "CC BY 4.0"
+      },
+      "synthetic": false,
+      "title": "Speech by President von der Leyen at the 2025 Berlin Global Dialogue",
+      "published": "2025-10-25",
+      "url": "https://ec.europa.eu/commission/presscorner/detail/en/speech_25_2515",
+      "text": "But I want to focus today on one acutely sensitive example which is playing out at this very moment. In recent weeks and months China has dramatically tightened export controls over rare earths and battery materials. At least to some extent, this is part of wider economic friction between China and the United States. But it has a big impact on us here in Europe. We all know how important rare earths are for our industry – whether for cars, semiconductors or military equipment. The decisions announced by the Chinese government on 9 October pose a significant risk. In essence, these actions would severely hamper other countries from developing a rare earths industry. This threatens the stability of global supply chains and will have a direct impact on European companies. If you consider that over 90% of our consumption of rare earth magnets come from imports from China, you see the risks here for Europe and its most strategic industrial sectors. From automotives to industrial motors, defence to aerospace, or AI chips to data centres. In the short term, we are focusing on finding solutions with our Chinese counterparts. But we are ready to use all of the instruments in our toolbox to respond if needed.",
+      "excerpt": "Verbatim excerpt (contiguous sentences) of the press release; extracted fields by Resilience Map.",
+      "label": {
+        "relevant": false,
+        "events": []
+      },
+      "note": "Chinese export controls, but on rare earths and battery materials: not on the watch-list."
+    },
+    {
+      "id": "ec-ip-23-5733",
+      "source": {
+        "id": "ec-press",
+        "name": "European Commission, press releases",
+        "licence": "CC BY 4.0"
+      },
+      "synthetic": false,
+      "title": "Commission welcomes political agreement on the Critical Raw Materials Act",
+      "published": "2023-11-13",
+      "url": "https://ec.europa.eu/commission/presscorner/detail/en/ip_23_5733",
+      "text": "The Commission welcomes the political agreement reached today between the European Parliament and the Council on the Critical Raw Materials Act (CRMA). The Act sets out a series of comprehensive actions to ensure the EU's access to a secure, diversified, affordable and sustainable supply of critical raw materials. This is essential for the competitiveness of Europe, including for green and digital industries as well as defence and aerospace. The new rules help to increase domestic capacities for critical raw materials along the supply chain, complementing initiatives to diversify their supply through international partnerships supported by the Global Gateway facility. The agreed benchmarks specify that the EU should have the capacity to extract 10%*, process 40%, and recycle 25% of its annual consumption of strategic raw materials by 2030. In terms of recycling, the deal also ensures that we will progressively take into account waste to determine recycling objectives. The compromise also includes the objective to mitigate demand through resource efficiency and technological progress. The EU should also diversify its imports of strategic raw materials, so that it does not rely on a single source of supply for more than 65% of its consumption. To strengthen the EU domestic capacities, the Commission with Member States will identify Strategic Projects along the value chain that will benefit from more streamlined, faster and more efficient permitting procedures as well as facilitated access to finance.",
+      "excerpt": "Verbatim excerpt (contiguous sentences) of the press release; extracted fields by Resilience Map.",
+      "label": {
+        "relevant": false,
+        "events": []
+      },
+      "note": "Raw-material policy news with no gallium supply event."
+    },
+    {
+      "id": "syn-01-licence",
+      "source": {
+        "id": "synthetic-news",
+        "name": "Synthetic news items (eval)",
+        "licence": null
+      },
+      "synthetic": true,
+      "title": "Gallium exports to need individual licences",
+      "published": "2026-03-03",
+      "url": null,
+      "text": "The Ministry of Commerce announced on 3 March 2026 that exports of gallium metal and gallium compounds from China will require an individual export licence from 1 April 2026. Applications will be reviewed case by case.",
+      "label": {
+        "relevant": true,
+        "events": [
+          {
+            "type": "export_restriction",
+            "country": "CN",
+            "product": "gallium",
+            "effective_from": "2026-04-01",
+            "stated_share": null,
+            "stated_capacity_t": null
+          }
+        ]
+      },
+      "note": "A licence regime: a restriction with no stated share."
+    },
+    {
+      "id": "syn-02-ban",
+      "source": {
+        "id": "synthetic-news",
+        "name": "Synthetic news items (eval)",
+        "licence": null
+      },
+      "synthetic": true,
+      "title": "China bans gallium exports to the EU",
+      "published": "2026-05-15",
+      "url": null,
+      "text": "China has banned all exports of gallium to the European Union with effect from 15 May 2026, according to a notice published by the Ministry of Commerce.",
+      "label": {
+        "relevant": true,
+        "events": [
+          {
+            "type": "export_restriction",
+            "country": "CN",
+            "product": "gallium",
+            "effective_from": "2026-05-15",
+            "stated_share": 0,
+            "stated_capacity_t": null
+          }
+        ]
+      },
+      "note": "A full ban: stated share 0."
+    },
+    {
+      "id": "syn-03-lifted",
+      "source": {
+        "id": "synthetic-news",
+        "name": "Synthetic news items (eval)",
+        "licence": null
+      },
+      "synthetic": true,
+      "title": "Gallium export ban lifted",
+      "published": "2026-08-20",
+      "url": null,
+      "text": "Chinese authorities said the ban on gallium exports to the European Union will be lifted from 1 September 2026. Licences issued before the ban remain valid.",
+      "label": {
+        "relevant": true,
+        "events": [
+          {
+            "type": "export_restriction_lifted",
+            "country": "CN",
+            "product": "gallium",
+            "effective_from": "2026-09-01",
+            "stated_share": null,
+            "stated_capacity_t": null
+          }
+        ]
+      },
+      "note": "A lifting."
+    },
+    {
+      "id": "syn-04-quota",
+      "source": {
+        "id": "synthetic-news",
+        "name": "Synthetic news items (eval)",
+        "licence": null
+      },
+      "synthetic": true,
+      "title": "Gallium exports capped",
+      "published": "2026-06-10",
+      "url": null,
+      "text": "From 1 July 2026, China will cap exports of gallium at 40% of the volume exported in 2025, the commerce ministry said on Wednesday.",
+      "label": {
+        "relevant": true,
+        "events": [
+          {
+            "type": "export_restriction",
+            "country": "CN",
+            "product": "gallium",
+            "effective_from": "2026-07-01",
+            "stated_share": 0.4,
+            "stated_capacity_t": null
+          }
+        ]
+      },
+      "note": "A quota stated as a percentage: share 0.4."
+    },
+    {
+      "id": "syn-05-outage",
+      "source": {
+        "id": "synthetic-news",
+        "name": "Synthetic news items (eval)",
+        "licence": null
+      },
+      "synthetic": true,
+      "title": "Fire halts gallium refinery",
+      "published": "2026-06-13",
+      "url": null,
+      "text": "A fire on 12 June 2026 halted output at a gallium refinery in Japan. The operator said it could not yet say when production would resume.",
+      "label": {
+        "relevant": true,
+        "events": [
+          {
+            "type": "production_outage",
+            "country": "JP",
+            "product": "gallium",
+            "effective_from": "2026-06-12",
+            "stated_share": null,
+            "stated_capacity_t": null
+          }
+        ]
+      },
+      "note": "A plant outage with no stated volume."
+    },
+    {
+      "id": "syn-06-capacity",
+      "source": {
+        "id": "synthetic-news",
+        "name": "Synthetic news items (eval)",
+        "licence": null
+      },
+      "synthetic": true,
+      "title": "Kazakhstan to restart gallium extraction",
+      "published": "2026-09-02",
+      "url": null,
+      "text": "A producer in Kazakhstan announced it will restart gallium extraction from January 2027, with a capacity of 20 tonnes a year.",
+      "label": {
+        "relevant": true,
+        "events": [
+          {
+            "type": "capacity_change",
+            "country": "KZ",
+            "product": "gallium",
+            "effective_from": "2027-01-01",
+            "stated_share": null,
+            "stated_capacity_t": 20
+          }
+        ]
+      },
+      "note": "A capacity announcement with a stated figure."
+    },
+    {
+      "id": "syn-07-two-events",
+      "source": {
+        "id": "synthetic-news",
+        "name": "Synthetic news items (eval)",
+        "licence": null
+      },
+      "synthetic": true,
+      "title": "Restrictions and new capacity",
+      "published": "2026-07-15",
+      "url": null,
+      "text": "China will require export licences for gallium from 1 August 2026. Separately, a Japanese refiner said it will add 10 tonnes a year of gallium recovery capacity from 1 March 2027.",
+      "label": {
+        "relevant": true,
+        "events": [
+          {
+            "type": "export_restriction",
+            "country": "CN",
+            "product": "gallium",
+            "effective_from": "2026-08-01",
+            "stated_share": null,
+            "stated_capacity_t": null
+          },
+          {
+            "type": "capacity_change",
+            "country": "JP",
+            "product": "gallium",
+            "effective_from": "2027-03-01",
+            "stated_share": null,
+            "stated_capacity_t": 10
+          }
+        ]
+      },
+      "note": "Two events in one item."
+    },
+    {
+      "id": "syn-08-denial",
+      "source": {
+        "id": "synthetic-news",
+        "name": "Synthetic news items (eval)",
+        "licence": null
+      },
+      "synthetic": true,
+      "title": "Ministry denies gallium curbs",
+      "published": "2026-04-22",
+      "url": null,
+      "text": "The Ministry of Commerce denied reports that China has restricted gallium exports. A spokesperson said no new measures on gallium had been adopted.",
+      "label": {
+        "relevant": true,
+        "events": []
+      },
+      "note": "A negation: about gallium supply, but no event."
+    },
+    {
+      "id": "syn-09-unrelated",
+      "source": {
+        "id": "synthetic-news",
+        "name": "Synthetic news items (eval)",
+        "licence": null
+      },
+      "synthetic": true,
+      "title": "Liquid-metal circuits for wearables",
+      "published": "2026-02-11",
+      "url": null,
+      "text": "University researchers in Graz have developed a gallium-based liquid metal that lets circuits stretch to twice their length, opening the way to softer wearable electronics.",
+      "label": {
+        "relevant": false,
+        "events": []
+      },
+      "note": "Mentions gallium; not about supply."
+    },
+    {
+      "id": "syn-10-no-date",
+      "source": {
+        "id": "synthetic-news",
+        "name": "Synthetic news items (eval)",
+        "licence": null
+      },
+      "synthetic": true,
+      "title": "Taiwan to license GaAs wafer exports",
+      "published": "2026-05-04",
+      "url": null,
+      "text": "Taiwan has introduced export licensing for gallium arsenide wafers, the economics ministry said, citing national security.",
+      "label": {
+        "relevant": true,
+        "events": [
+          {
+            "type": "export_restriction",
+            "country": "TW",
+            "product": "gaas_wafer",
+            "effective_from": null,
+            "stated_share": null,
+            "stated_capacity_t": null
+          }
+        ]
+      },
+      "note": "No date in the text: the publication date stands in."
+    },
+    {
+      "id": "syn-11-rf",
+      "source": {
+        "id": "synthetic-news",
+        "name": "Synthetic news items (eval)",
+        "licence": null
+      },
+      "synthetic": true,
+      "title": "Export controls on GaN amplifiers",
+      "published": "2026-10-01",
+      "url": null,
+      "text": "South Korea will restrict exports of gallium nitride RF power amplifiers to non-allied countries from 1 November 2026.",
+      "label": {
+        "relevant": true,
+        "events": [
+          {
+            "type": "export_restriction",
+            "country": "KR",
+            "product": "rf_amplifier",
+            "effective_from": "2026-11-01",
+            "stated_share": null,
+            "stated_capacity_t": null
+          }
+        ]
+      },
+      "note": "A downstream product on the watch-list."
+    },
+    {
+      "id": "syn-12-percent-words",
+      "source": {
+        "id": "synthetic-news",
+        "name": "Synthetic news items (eval)",
+        "licence": null
+      },
+      "synthetic": true,
+      "title": "Russia limits gallium shipments",
+      "published": "2026-12-01",
+      "url": null,
+      "text": "Russia will allow only 25 percent of contracted gallium volumes to be exported from 1 February 2027, a government decree said.",
+      "label": {
+        "relevant": true,
+        "events": [
+          {
+            "type": "export_restriction",
+            "country": "RU",
+            "product": "gallium",
+            "effective_from": "2027-02-01",
+            "stated_share": 0.25,
+            "stated_capacity_t": null
+          }
+        ]
+      },
+      "note": "A share written as '25 percent'."
+    },
+    {
+      "id": "syn-13-germanium",
+      "source": {
+        "id": "synthetic-news",
+        "name": "Synthetic news items (eval)",
+        "licence": null
+      },
+      "synthetic": true,
+      "title": "Germanium export licences",
+      "published": "2026-03-19",
+      "url": null,
+      "text": "China will require licences for exports of germanium and germanium dioxide from 1 May 2026.",
+      "label": {
+        "relevant": false,
+        "events": []
+      },
+      "note": "Export controls on germanium only: not on the watch-list."
+    },
+    {
+      "id": "syn-14-considering",
+      "source": {
+        "id": "synthetic-news",
+        "name": "Synthetic news items (eval)",
+        "licence": null
+      },
+      "synthetic": true,
+      "title": "Gallium curbs under consideration",
+      "published": "2026-11-05",
+      "url": null,
+      "text": "Officials in Beijing are considering possible export restrictions on gallium, people familiar with the matter said. No decision has been taken.",
+      "label": {
+        "relevant": true,
+        "events": []
+      },
+      "note": "Under consideration, not adopted: no event (as the 2023 speech)."
+    }
+  ]
+}

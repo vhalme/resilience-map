@@ -1,0 +1,276 @@
+{
+  "model": "claude-sonnet-5-5",
+  "usage": [
+    {
+      "input_tokens": 1810,
+      "output_tokens": 16
+    },
+    {
+      "input_tokens": 1831,
+      "output_tokens": 16
+    },
+    {
+      "input_tokens": 1793,
+      "output_tokens": 16
+    },
+    {
+      "input_tokens": 1715,
+      "output_tokens": 16
+    },
+    {
+      "input_tokens": 1719,
+      "output_tokens": 16
+    },
+    {
+      "input_tokens": 1814,
+      "output_tokens": 16
+    },
+    {
+      "input_tokens": 1429,
+      "output_tokens": 134
+    },
+    {
+      "input_tokens": 1406,
+      "output_tokens": 124
+    },
+    {
+      "input_tokens": 1408,
+      "output_tokens": 118
+    },
+    {
+      "input_tokens": 1405,
+      "output_tokens": 129
+    },
+    {
+      "input_tokens": 1403,
+      "output_tokens": 105
+    },
+    {
+      "input_tokens": 1409,
+      "output_tokens": 124
+    },
+    {
+      "input_tokens": 1421,
+      "output_tokens": 203
+    },
+    {
+      "input_tokens": 1407,
+      "output_tokens": 16
+    },
+    {
+      "input_tokens": 1413,
+      "output_tokens": 16
+    },
+    {
+      "input_tokens": 1402,
+      "output_tokens": 115
+    },
+    {
+      "input_tokens": 1402,
+      "output_tokens": 123
+    },
+    {
+      "input_tokens": 1400,
+      "output_tokens": 121
+    },
+    {
+      "input_tokens": 1384,
+      "output_tokens": 16
+    },
+    {
+      "input_tokens": 1400,
+      "output_tokens": 16
+    }
+  ],
+  "extractions": {
+    "ec-ip-23-1661": {
+      "relevant": false,
+      "events": []
+    },
+    "ec-ip-26-2113": {
+      "relevant": false,
+      "events": []
+    },
+    "ec-statement-26-2122": {
+      "relevant": false,
+      "events": []
+    },
+    "ec-speech-23-5851": {
+      "relevant": true,
+      "events": []
+    },
+    "ec-speech-25-2515": {
+      "relevant": false,
+      "events": []
+    },
+    "ec-ip-23-5733": {
+      "relevant": false,
+      "events": []
+    },
+    "syn-01-licence": {
+      "relevant": true,
+      "events": [
+        {
+          "type": "export_restriction",
+          "country": "CN",
+          "product": "gallium",
+          "effective_from": "2026-04-01",
+          "stated_share": null,
+          "stated_capacity_t": null,
+          "quote": "The Ministry of Commerce announced on 3 March 2026 that exports of gallium metal and gallium compounds from China will require an individual export licence from 1 April 2026."
+        }
+      ]
+    },
+    "syn-02-ban": {
+      "relevant": true,
+      "events": [
+        {
+          "type": "export_restriction",
+          "country": "CN",
+          "product": "gallium",
+          "effective_from": "2026-05-15",
+          "stated_share": 0.0,
+          "stated_capacity_t": null,
+          "quote": "China has banned all exports of gallium to the European Union with effect from 15 May 2026, according to a notice published by the Ministry of Commerce."
+        }
+      ]
+    },
+    "syn-03-lifted": {
+      "relevant": true,
+      "events": [
+        {
+          "type": "export_restriction_lifted",
+          "country": "CN",
+          "product": "gallium",
+          "effective_from": "2026-09-01",
+          "stated_share": null,
+          "stated_capacity_t": null,
+          "quote": "Chinese authorities said the ban on gallium exports to the European Union will be lifted from 1 September 2026."
+        }
+      ]
+    },
+    "syn-04-quota": {
+      "relevant": true,
+      "events": [
+        {
+          "type": "export_restriction",
+          "country": "CN",
+          "product": "gallium",
+          "effective_from": "2026-07-01",
+          "stated_share": 0.4,
+          "stated_capacity_t": null,
+          "quote": "From 1 July 2026, China will cap exports of gallium at 40% of the volume exported in 2025, the commerce ministry said on Wednesday."
+        }
+      ]
+    },
+    "syn-05-outage": {
+      "relevant": true,
+      "events": [
+        {
+          "type": "production_outage",
+          "country": "JP",
+          "product": "gallium",
+          "effective_from": "2026-06-12",
+          "stated_share": null,
+          "stated_capacity_t": null,
+          "quote": "A fire on 12 June 2026 halted output at a gallium refinery in Japan."
+        }
+      ]
+    },
+    "syn-06-capacity": {
+      "relevant": true,
+      "events": [
+        {
+          "type": "capacity_change",
+          "country": "KZ",
+          "product": "gallium",
+          "effective_from": "2027-01-01",
+          "stated_share": null,
+          "stated_capacity_t": 20.0,
+          "quote": "A producer in Kazakhstan announced it will restart gallium extraction from January 2027, with a capacity of 20 tonnes a year."
+        }
+      ]
+    },
+    "syn-07-two-events": {
+      "relevant": true,
+      "events": [
+        {
+          "type": "export_restriction",
+          "country": "CN",
+          "product": "gallium",
+          "effective_from": "2026-08-01",
+          "stated_share": null,
+          "stated_capacity_t": null,
+          "quote": "China will require export licences for gallium from 1 August 2026."
+        },
+        {
+          "type": "capacity_change",
+          "country": "JP",
+          "product": "gallium",
+          "effective_from": "2027-03-01",
+          "stated_share": null,
+          "stated_capacity_t": 10.0,
+          "quote": "Separately, a Japanese refiner said it will add 10 tonnes a year of gallium recovery capacity from 1 March 2027."
+        }
+      ]
+    },
+    "syn-08-denial": {
+      "relevant": true,
+      "events": []
+    },
+    "syn-09-unrelated": {
+      "relevant": false,
+      "events": []
+    },
+    "syn-10-no-date": {
+      "relevant": true,
+      "events": [
+        {
+          "type": "export_restriction",
+          "country": "TW",
+          "product": "gaas_wafer",
+          "effective_from": null,
+          "stated_share": null,
+          "stated_capacity_t": null,
+          "quote": "Taiwan has introduced export licensing for gallium arsenide wafers, the economics ministry said, citing national security."
+        }
+      ]
+    },
+    "syn-11-rf": {
+      "relevant": true,
+      "events": [
+        {
+          "type": "export_restriction",
+          "country": "KR",
+          "product": "rf_amplifier",
+          "effective_from": "2026-11-01",
+          "stated_share": null,
+          "stated_capacity_t": null,
+          "quote": "South Korea will restrict exports of gallium nitride RF power amplifiers to non-allied countries from 1 November 2026."
+        }
+      ]
+    },
+    "syn-12-percent-words": {
+      "relevant": true,
+      "events": [
+        {
+          "type": "export_restriction",
+          "country": "RU",
+          "product": "gallium",
+          "effective_from": "2027-02-01",
+          "stated_share": 0.25,
+          "stated_capacity_t": null,
+          "quote": "Russia will allow only 25 percent of contracted gallium volumes to be exported from 1 February 2027, a government decree said."
+        }
+      ]
+    },
+    "syn-13-germanium": {
+      "relevant": false,
+      "events": []
+    },
+    "syn-14-considering": {
+      "relevant": true,
+      "events": []
+    }
+  }
+}

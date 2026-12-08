@@ -5,9 +5,11 @@ description = "Loaders that turn public statistics into observations (ADR 0006)"
 authors = [{ name = "Vladimir Halme" }]
 requires-python = ">=3.13"
 dependencies = [
+    "anthropic>=1",
     "duckdb>=2.0.1",
     "psycopg[binary]>=3.3.9",
     "py7zr>=1.1.4",
+    "pydantic>=2",
 ]
 
 [project.scripts]

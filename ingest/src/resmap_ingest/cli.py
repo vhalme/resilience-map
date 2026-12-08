@@ -11,7 +11,7 @@ from pathlib import Path
 
 import psycopg
 
-from . import comext, platform, synthetic, usgs
+from . import comext, news, news_eval, platform, synthetic, usgs
 from .db import append_all, ensure_source
 
 
@@ -40,7 +40,15 @@ def main(argv: list[str] | None = None) -> int:
         help="Consented site stock from the corporate platform stand-in (SPEC C2a)",
     )
     pi.add_argument("--url", default=os.environ.get("PLATFORM_URL", "http://localhost:3400"))
+    ne = sub.add_parser(
+        "news-eval", help="Live C6 extraction eval: 20 labelled items, records the outputs"
+    )
+    ne.add_argument("--model", default=news.MODEL)
+    ne.add_argument("--budget", type=float, default=0.5, help="USD; stops before going over")
     args = parser.parse_args(argv)
+
+    if args.command == "news-eval":
+        return run_news_eval(args.model, args.budget)
 
     url = os.environ.get("DATABASE_URL")
     if not url:
@@ -112,3 +120,27 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+def run_news_eval(model: str, budget: float) -> int:
+    """Calls the model once per item; needs ANTHROPIC_API_KEY. Exits 1 below the pass marks."""
+    import anthropic
+
+    client = anthropic.Anthropic()
+    results: dict[str, object] = {}
+    parsed: dict[str, news.Extraction | None] = {}
+    usage: list[dict[str, int]] = []
+    for item, _ in news_eval.load_items():
+        if news_eval.cost(model, usage) >= budget:
+            print(f"budget reached before {item.id}", file=sys.stderr)
+            break
+        x, u = news.extract(client, item, model)
+        usage.append({"input_tokens": u.input_tokens, "output_tokens": u.output_tokens})
+        parsed[item.id] = x
+        results[item.id] = x.model_dump(mode="json") if x else None
+    path = news_eval.save_recording(model, results, usage)
+    rep = news_eval.score(parsed)
+    for line in rep.misses + rep.figures_wrong + rep.dropped:
+        print("  -", line)
+    print(f"{model}: {rep.summary()}; ${news_eval.cost(model, usage):.3f}; recorded in {path.name}")
+    return 0 if rep.passed else 1
