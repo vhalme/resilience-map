@@ -87,6 +87,31 @@ const scenario = {
       timeToSurvive: q(1, 'weeks', true),
       timeToRecover: q(4, 'weeks', true),
       qualifiedFromWeek: 2,
+      // A consented count from the corporate platform stand-in (SPEC C2a)
+      initialStock: {
+        kind: 'reported',
+        stock: {
+          ...q(60, 'kg', true),
+          p10: 53,
+          p90: 67,
+          basis: 'reported',
+          confidence: 0.8,
+          source: {
+            id: 'company:demo-wafer-works@platform',
+            name: 'Demo Wafer Works, via the supply-chain platform (synthetic stand-in)',
+          },
+          period: { start: '2026-11-23', end: '2026-11-23', fromSource: true },
+        },
+        rule: 'stock/site@1',
+        reading: {
+          observationId: '1',
+          asOf: '2026-11-23',
+          ageWeeks: 0.6,
+          consentRef: 'consent-pc17-2026-01',
+          used: true,
+        },
+        note: null,
+      },
       weeks: weeks([0, 20, 10, 10]),
     },
   ],
@@ -136,7 +161,22 @@ test('runs a scenario, gives it an address, and follows the timeline', async ({ 
   await expect(page.getByText('China 100 kg/wk · stopped')).toBeVisible();
   await page.getByLabel(/^Week/).fill('1');
   await expect(page.getByText('short 20 kg/wk of 60 kg/wk')).toBeVisible();
-  await expect(page.getByText(/Short from week 1; not recovered within 4 weeks/)).toBeVisible();
+  await expect(
+    page.getByText(/Short from week 1; not recovered within 4 weeks; on reported stock/),
+  ).toBeVisible();
+});
+
+test('says where each site’s starting stock comes from (SPEC C2a)', async ({ page }) => {
+  await stub(page);
+  await page.goto(`/#/scenario/${ID}`);
+  await expect(page.getByText('Reported stock:')).toBeVisible();
+  await expect(
+    page.getByText(
+      /60 kg \(53–67\), counted 23 Nov, 0\.6 weeks before the run · consent consent-pc17-2026-01/,
+    ),
+  ).toBeVisible();
+  await page.getByText('Assumptions and limits of this run').click();
+  await expect(page.getByText(/Reported in this run: Demo Wafer Works, plant A\./)).toBeVisible();
 });
 
 test('reopens a stored run from its address', async ({ page }) => {

@@ -57,3 +57,43 @@ export const MATERIAL_NAME: Record<string, string> = {
   gaas_wafer: 'GaAs wafers',
   rf_amplifier: 'RF amplifiers',
 };
+
+const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const weeksText = (w: number) =>
+  `${new Intl.NumberFormat('en', { maximumFractionDigits: 1 }).format(w)} ${w === 1 ? 'week' : 'weeks'}`;
+
+/**
+ * Where a site's stock at week 0 comes from (SPEC C2a), in words: a company's consented
+ * reading with its date, age, consent and source, or the weeks-of-cover assumption and why
+ * a reading was not used. null for runs saved before scenario-engine@2.
+ */
+export function stockBasis(
+  site: SiteResult,
+): { kind: 'reported' | 'assumed'; label: string; detail: string } | null {
+  const st = site.initialStock;
+  if (!st) return null;
+  const q = st.stock;
+  const range = `${kg.format(q.p10)}–${kg.format(q.p90)}`;
+  if (st.kind === 'reported' && st.reading) {
+    const r = st.reading;
+    return {
+      kind: 'reported',
+      label: 'Reported stock',
+      detail:
+        `${kg.format(q.p50)} kg (${range}), counted ${day.format(new Date(r.asOf))}, ` +
+        `${weeksText(r.ageWeeks)} before the run · consent ${r.consentRef ?? 'none recorded'} · ${q.source.name}`,
+    };
+  }
+  const cover = site.demand.p50 > 0 ? q.p50 / site.demand.p50 : 0;
+  return {
+    kind: 'assumed',
+    label: 'Assumed stock',
+    detail:
+      `${kg.format(q.p50)} kg (${range}), ${weeksText(Math.round(cover * 10) / 10)} of cover` +
+      (st.note ? ` · ${st.note}` : ''),
+  };
+}
+
+/** Names of the sites whose stock in this run is a company's reported count (SPEC C2a) */
+export const reportedSites = (s: Scenario): string[] =>
+  s.sites.filter((x) => x.initialStock?.kind === 'reported').map((x) => x.name);

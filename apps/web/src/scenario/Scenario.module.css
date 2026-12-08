@@ -316,3 +316,18 @@
   color: var(--accent);
   font-weight: 600;
 }
+
+/* Where a site's starting stock comes from (SPEC C2a): said in words, never by colour alone */
+.stockBasis {
+  font-size: var(--text-sm);
+  color: var(--ink-muted);
+}
+
+.reported,
+.assumed {
+  font-weight: 600;
+}
+
+.reported {
+  color: var(--ink);
+}

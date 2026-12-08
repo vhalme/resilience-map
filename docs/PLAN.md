@@ -161,7 +161,13 @@ consent for the deployment cross.
       plant A from its reported 770 kg runs short in week 13 (10-15), plant B on the
       assumption in week 9 (6-16); as of 2027-03-15 plant A's reading is too old and it
       falls back, saying so (2026-12-08)
-- [ ] Screens: per site reported or assumed, the reading's date, age and consent
+- [x] Screens: under each site in "When it hits", reported stock (amount, range, count
+      date, age, consent, source marked synthetic) or assumed stock (weeks of cover, and why a
+      reading was not used); Time to Survive says which it rests on; the assumptions list
+      the rule and the sites with reported stock. Unit tests for the wording, Playwright +
+      axe; checked live as ana (2026-12-08)
+- [ ] Known display flaw (from Phase 2): a site short only in the low run reads "Short
+      from week <horizon> (range 24–52)"; it should say the central run does not run short
 
 ## Phase 6 - Owner client (Electron)
 

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { countryName } from '../overview/origins.ts';
 import { FlowView } from './FlowView.tsx';
 import { GapChart } from './GapChart.tsx';
-import { MATERIAL_NAME, materialOrder, type Scenario } from './model.ts';
+import { MATERIAL_NAME, materialOrder, reportedSites, type Scenario } from './model.ts';
 import { SurvivalChart } from './SurvivalChart.tsx';
 import styles from './Scenario.module.css';
 
@@ -298,8 +298,15 @@ export function ScenarioView() {
                 .
               </li>
               <li>
-                Stock cover: 4 weeks per site, 3 for unattributed buyers, unless set otherwise;
-                ranges come from 0.7× and 1.3× stock.
+                Stock: a site&rsquo;s own count, where its company reported one on the corporate
+                platform and consented to its use here (synthetic stand-in); its range is ±5% when
+                fresh and widens with the square root of its age, and a count older than 13 weeks is
+                not used.{' '}
+                {reportedSites(scenario).length > 0
+                  ? `Reported in this run: ${reportedSites(scenario).join(', ')}. `
+                  : 'No site has a reported count in this run. '}
+                Otherwise assumed: 4 weeks of cover per site, 3 for unattributed buyers, unless set
+                otherwise, with ranges from 0.7× and 1.3× stock.
               </li>
               {scenario.assumptions.substitutes && (
                 <li>

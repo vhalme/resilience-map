@@ -1,4 +1,11 @@
-import { MATERIAL_NAME, materialOrder, survival, usersOf, type Scenario } from './model.ts';
+import {
+  MATERIAL_NAME,
+  materialOrder,
+  stockBasis,
+  survival,
+  usersOf,
+  type Scenario,
+} from './model.ts';
 import styles from './Scenario.module.css';
 
 /** Time to Survive and Time to Recover per site, grouped by step (SPEC 5, scenario view 2). */
@@ -15,13 +22,14 @@ export function SurvivalChart({ scenario, week }: { scenario: Scenario; week: nu
               const r = survival(u, horizon);
               const tts = u.timeToSurvive;
               const ttr = u.timeToRecover;
+              const basis = stockBasis(u);
               const text = !tts
                 ? `No shortfall within ${horizon} weeks`
                 : `Short from week ${tts.p50}${tts.p10 !== tts.p90 ? ` (range ${tts.p10}–${tts.p90})` : ''}; ${
                     r.recovered
                       ? `recovers in week ${ttr!.p50}`
                       : `not recovered within ${horizon} weeks`
-                  }`;
+                  }${basis ? `; on ${basis.kind} stock` : ''}`;
               return (
                 <li key={u.id}>
                   <span className={styles.barLabel}>
@@ -54,6 +62,16 @@ export function SurvivalChart({ scenario, week }: { scenario: Scenario; week: nu
                     <span className={styles.weekTick} style={{ left: pct(week) }} />
                   </span>
                   <span className={styles.barValue}>{text}</span>
+                  {basis && (
+                    <span className={styles.stockBasis}>
+                      <span
+                        className={basis.kind === 'reported' ? styles.reported : styles.assumed}
+                      >
+                        {basis.label}:
+                      </span>{' '}
+                      {basis.detail}
+                    </span>
+                  )}
                 </li>
               );
             })}

@@ -235,7 +235,7 @@ Acceptance:
 - [x] A run with no readings gives exactly today's results (test).
 - [x] A site with a reading starts the run with that stock and its own bounds; a saved run
       reopens with the same readings even after newer ones arrive (test).
-- [ ] The UI shows per site whether stock is reported or assumed, the reading's date, age
+- [x] The UI shows per site whether stock is reported or assumed, the reading's date, age
       and consent; reported figures are marked synthetic.
 
 ### C3. Substitution: "who can step in, and how fast?"
