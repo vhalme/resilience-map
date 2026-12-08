@@ -278,8 +278,12 @@ main/nightly with cost recorded; Commission press releases as the news source.
       sent as strings), fixed with a test after the run. Opus 5.5 on a question Sonnet
       failed: passed, at twice the cost. Results in `apps/mcp/eval/results/`. Total eval
       spend so far about $3.90 of $5.
-- [ ] Agent eval in CI (main/nightly): needs a decision on stable facts first: the CI stack
-      has no Eurostat data, and the scenario baseline moves with each new Comext month
+- [x] Agent eval facts worked out from the tools at eval time (an oracle of direct calls, no
+      model), so the eval checks faithfulness to whatever data is loaded; re-grading the
+      saved run against the derived facts gave the same verdicts as the hand-written ones.
+      `.github/workflows/agent-eval.yml`: main, nightly and by hand; skipped without the
+      `ANTHROPIC_API_KEY` secret; stack test, ingest, then the eval with a $1.50 cap.
+      Not yet run on GitHub (no remote) (2026-12-08)
 - [ ] C6 alerts: news extraction (event type, country, product) marked inferred; eval set
 
 ## Phase 9 - Polish

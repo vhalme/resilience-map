@@ -57,6 +57,9 @@ a number is the failure that matters most.
    Each extraction is stored as an observation with basis `inferred` and a confidence
    score; the item it came from is its source.
 
+   *Refined (Vova, 2026-12-08):* the agent eval's expected facts are worked out at eval
+   time from the tools themselves, not written down, so the eval tests faithfulness to the
+   loaded data and survives new Comext months.
    *First live result (2026-12-08):* Sonnet 5.5 passed 10 of 11 questions at $0.82 a run;
    every failure on the way was a citation slip that the check caught or a defect in the
    checker or grader, never a wrong figure shown to the user.

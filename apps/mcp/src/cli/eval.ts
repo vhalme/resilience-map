@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { ask, MODEL, type AgentResult } from '../agent/agent.ts';
 import { liveWiring } from '../agent/live.ts';
-import { CASES, PASS_SHARE } from '../eval/cases.ts';
+import { CASES, Oracle, PASS_SHARE } from '../eval/cases.ts';
 import { cost, grade, type Grade } from '../eval/grade.ts';
 
 /**
@@ -20,6 +20,11 @@ const budget = Number(arg('budget') ?? 2);
 const cases = CASES.filter((c) => !only || only.includes(c.id));
 
 const live = await liveWiring();
+// The facts, from the tools themselves before any model runs (no cost)
+const oracle = new Oracle(live.tools);
+const expected = new Map(
+  await Promise.all(cases.map(async (c) => [c.id, await c.expect(oracle)] as const)),
+);
 let spent = 0;
 const rows: (Grade & {
   usd: number;
@@ -58,7 +63,7 @@ async function worker() {
     }));
     const usd = cost(model, r.usage);
     spent += usd;
-    const g = grade(c, r);
+    const g = grade(c, r, expected.get(c.id)!);
     rows.push({
       ...g,
       usd,

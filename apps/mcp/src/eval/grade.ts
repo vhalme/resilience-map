@@ -1,5 +1,6 @@
 import type { AgentResult } from '../agent/agent.ts';
-import type { Case } from './cases.ts';
+import { matches, numbersIn } from '../agent/citations.ts';
+import type { Case, Expected } from './cases.ts';
 
 /** The tools' input defaults, so `{origin: 'CN'}` meets an expected `remaining_share: 0` */
 const DEFAULTS: Record<string, Record<string, unknown>> = {
@@ -19,7 +20,7 @@ export interface Grade {
   failures: string[];
 }
 
-export function grade(c: Case, r: AgentResult): Grade {
+export function grade(c: Case, r: AgentResult, e: Expected): Grade {
   const failures: string[] = [];
   if (r.status !== 'answered') {
     failures.push(`no accepted answer: ${r.reason}`);
@@ -41,8 +42,12 @@ export function grade(c: Case, r: AgentResult): Grade {
   const text = r.answer.text;
   // Every answer: figures rounded for a reader, not printed at machine precision
   for (const m of text.matchAll(/\d+\.\d{3,}/g)) failures.push(`unrounded figure ${m[0]}`);
-  for (const re of c.mentions ?? []) if (!re.test(text)) failures.push(`missing ${re}`);
-  for (const re of c.forbid ?? []) if (re.test(text)) failures.push(`says ${re}`);
+  for (const re of e.mentions ?? []) if (!re.test(text)) failures.push(`missing ${re}`);
+  for (const re of e.forbid ?? []) if (re.test(text)) failures.push(`says ${re}`);
+  // Expected values, at any rounding the citation check accepts
+  const written = numbersIn(text);
+  for (const v of e.numbers ?? [])
+    if (!written.some((w) => matches(w, v))) failures.push(`missing the value ${v}`);
   return { id: c.id, pass: failures.length === 0, failures };
 }
 
