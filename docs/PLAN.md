@@ -218,13 +218,22 @@ process; tests stubbed and full stack; synthetic owner generator.
 
 ## Phase 7 - Deployment (Kubernetes, Terraform, CD)
 
-- [ ] Helm chart for all services incl. Keycloak and observability; a monthly CronJob for
-      `pnpm ingest:monthly`
-- [ ] Terraform `envs/kind`: local cluster + Helm releases; step-by-step README (first
-      Terraform)
-- [ ] Optional Terraform `envs/exoscale` (SKS, at-vie-1): cluster, managed Postgres,
-      secrets; costs noted
-- [ ] CI: images to GHCR, helm lint, terraform fmt/validate/plan; CD on tag
+Decisions: ADR 0023 (2026-12-08): Terraform owns the environment, Helm our applications;
+one namespace and one CloudNativePG database per operator, default-deny NetworkPolicies
+enforced by Calico; official operators and charts, not Bitnami; secrets from `.env` on
+kind, local state; Exoscale code only; CD to kind inside CI on a tag; Terraform kept
+OpenTofu-compatible.
+
+- [x] ADR 0023 (2026-12-08)
+- [ ] Helm chart `infra/helm/resmap`: api, web, aggregator (A and B from one template),
+      platform stand-in, migrate Job, monthly ingest CronJob, NetworkPolicies;
+      `helm lint` and kubeconform
+- [ ] Terraform `envs/kind`: cluster, Calico, ingress, CloudNativePG, Keycloak operator,
+      monitoring, namespaces and secrets; step-by-step README (first Terraform)
+- [ ] Deploy script; health and isolation checks in the cluster
+- [ ] CI: images to GHCR, helm lint, kubeconform, terraform fmt/validate; kind deploy on
+      a tag
+- [ ] Terraform `envs/exoscale` (SKS, at-vie-1), code only, costs noted
 
 ## Phase 8 - LLM: analyst agent and alerts
 
