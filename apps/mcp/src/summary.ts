@@ -48,6 +48,8 @@ export const ScenarioSummary = z.object({
     horizon_weeks: z.number(),
     substitutes: z.boolean(),
     reexports: z.string(),
+    /** the months whose mean is the no-shock baseline (ADR 0010), first and last */
+    baseline_months: z.array(z.string()),
   }),
   note: z.string(),
   inflows: z.array(
@@ -111,8 +113,9 @@ export function summariseScenario(s: Scenario): z.infer<typeof ScenarioSummary> 
       horizon_weeks: s.assumptions.horizon,
       substitutes: s.assumptions.substitutes,
       reexports: s.assumptions.reexports,
+      baseline_months: s.baselineMonths,
     },
-    note: 'Ranges are bounds from low- and high-stock runs, not true P10-P90. A time_to_survive whose p50 equals the horizon means the central run never runs short.',
+    note: 'Inflows are weekly averages over the baseline months, so one month of import_exposure can differ a lot from them: monthly trade is lumpy, and a single large shipment raises the average. Ranges are bounds from low- and high-stock runs, not true P10-P90. A time_to_survive whose p50 equals the horizon means the central run never runs short.',
     inflows: s.inflows.map((f) => ({
       origin: f.origin,
       weekly: f.weekly,

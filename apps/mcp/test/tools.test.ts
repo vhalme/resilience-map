@@ -154,6 +154,10 @@ describe('the MCP tools', () => {
       gaps: { peak_week: number; peak_short: Quantity; peak_short_without_substitutes: Quantity }[];
     };
     expect(out.run_id).toBe(scenario.id);
+    // The agent can tell a 12-month average from one month's imports (ADR 0010)
+    expect(
+      (r.structuredContent as { assumptions: { baseline_months: string[] } }).assumptions,
+    ).toMatchObject({ baseline_months: ['2025-10', '2026-09'] });
     expect(out.sites[0]!.time_to_survive).toMatchObject({
       p10: 10,
       p50: 13,

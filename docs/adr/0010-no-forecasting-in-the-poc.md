@@ -27,6 +27,14 @@ measure revision effects.
   normal supply; the scenario screen and the agent say so.
 - The baseline ignores seasonality, trend and the 2023 break. For gallium imports this is
   the dominant simplification; it is named here so it can be defended, not discovered.
+- **A worked example (Germany, October 2025 to September 2026):** one shipment of 6,110 kg
+  from China in March 2026 (85% of that month's imports) lifts China's average to about
+  645 kg a month, where a typical month is 100 to 200 kg; Slovakia counts at 208 kg a week
+  though it supplied nothing in the last three months; Russia's 575 kg in September is one
+  of four sizeable months, so a Russia stop costs about 42 kg a week and stocks absorb it.
+  The scenario's China gap is therefore driven by one lumpy month. A median or a trimmed
+  mean would be more robust; the choice is left open and stated rather than hidden. The
+  agent is told the baseline months and that one month can differ a lot from them.
 - A product would add forecasting behind the same interface: forecast runs as data, a
   benchmark to beat, rolling-origin backtests on accumulated vintages.
 
