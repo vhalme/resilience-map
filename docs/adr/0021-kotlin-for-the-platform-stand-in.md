@@ -79,8 +79,11 @@ design question a reviewer will ask.
    stock per site, which is why inventory is wanted.
 
 7. **Stock is a level at a date, and it ages.** Each reading is one observation "stock at
-   site X as of D". Its trust falls with age under a versioned rule (ADR 0009), and a
-   scenario run shows the date of every reading it used. Open, to be decided before
+   site X as of D". As it ages, its **range** widens (with the square root of its age) and
+   after 13 weeks it is no longer used; its confidence stays the reporter's trust, since the
+   figure was right when reported and ADR 0009 keeps precision and likelihood apart (SPEC
+   C2a; revised 2026-12-08 from "trust falls with age"). A scenario run shows the date of
+   every reading it used. Open, to be decided before
    production: what withdrawing consent does to an append-only log (stop using the figure
    from then on and keep it for audit, or purge it and give up exact reproduction of older
    runs).

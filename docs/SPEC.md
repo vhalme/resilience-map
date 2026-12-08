@@ -152,6 +152,90 @@ Acceptance:
       it recomputes identical results (test).
 - [ ] The timeline marks which values are assumptions.
 
+### C2a. Reported site stock from the corporate platform
+
+Approved by Vova 2026-12-08 (ADR 0021). Replaces C2's assumed stock with a
+reported figure where a company has one on the corporate platform and has consented to its
+use here. Optional: with no readings, every run is exactly what it is today.
+
+**Today:** a site's stock is an assumption, weeks of cover per sector x the site's weekly
+demand, and the low and high runs scale every site's stock by 0.7 and 1.3.
+
+**The platform (stand-in, `services/platform`, Kotlin).** Serves inventory readings its
+customers reported, in its own terms, as a page with a cursor:
+
+```
+GET /v1/inventory-readings?after=<cursor>&limit=<n>        Authorization: Bearer <key>
+-> { items: [Reading], next_cursor }
+Reading = { reading_id, platform_site_id, site_name, company: { platform_company_id, name },
+            material, quantity, unit, as_of (date), reported_at (timestamp),
+            origin: "customer_data", consent: { ref, scope, granted_at } | null,
+            synthetic: true }
+```
+
+The contract is `protocol/platform-api/v1.yaml` with example responses; quantities are
+decimal strings. Synthetic data, from a fixed seed: Demo Wafer Works plant A (consented,
+one reading a week for the last 10 weeks), plant B (a customer without consent), and one
+site we have no mapping for. Everything else in C1a is not a platform customer.
+
+**Ingest (`resmap-ingest platform-inventory`).** Polls from its last cursor and, per
+reading, in this order, drops and counts it:
+1. without consent whose scope is this deployment (`no_consent`);
+2. for a site not in our mapping, `ingest/mappings/platform-sites.csv`, reviewed like code
+   (`unmapped_site`);
+3. for a material or unit we cannot convert to the field's unit (`unknown_unit`).
+
+Otherwise it appends one observation: subject the mapped site, field `stock`, material,
+p10 = p50 = p90 = the quantity, period = `as_of`, `received_at` = when we fetched it, basis
+`reported`, `synthetic` as the feed says, trust 0.8 (a company's own report; versioned),
+source = the reporting company via the platform (`company:<id>@platform`, kind `company`),
+and the consent reference in a new `consent_ref` column. Idempotent by `reading_id`. The
+run's counts (stored, and dropped per reason) go to the log and a metric. A reading never
+crosses without consent, whatever else is wrong with it: the consent check comes first.
+
+**Using a reading in a run: the age rule** (accepted 2026-12-08). A reading is
+the stock at its `as_of` date, but the run needs the stock at its own as-of date T. Rule
+`stock/site` v1:
+- **Which reading:** the latest by `as_of` among readings received by T (vintages), so an
+  old run is reproduced with the readings it had.
+- **Central value:** the reading as reported, carried forward unchanged. Rolling it
+  forward with our own estimate of inflows and use would add our model's error to the
+  company's figure; in the baseline a site receives what it uses, so carrying forward is
+  the same steady-state assumption.
+- **Range, not confidence, widens with age.** The figure was right when reported; what
+  fades is how well it describes T. Deviations from steady state build up like a random
+  walk, so the half-width grows with the square root of the age a (weeks):
+  `w(a) = 5% + 7% x sqrt(a)`. 5% when fresh (counting and reporting error), 19% at 4
+  weeks, about 30% at 13 weeks: as wide as the assumption's own bounds.
+- **Cut-off at 13 weeks:** an older reading says no more than the assumption, so the site
+  falls back to weeks of cover, and the run says why ("reading of 2026-08-30 too old").
+- **Confidence** stays the reporter's trust (0.8). ADR 0009 keeps precision and
+  likelihood apart; letting age lower both would count it twice.
+- All parameters (5%, 7%, 13 weeks, 0.8) are versioned rule parameters, guesses until
+  calibration (§7) compares readings with later readings of the same site.
+
+**In the run.** Each site's stock is a Quantity: reported (with date, age, source and
+consent) or assumed (weeks of cover). The low and high runs use each site's own bounds:
+`stock x (1 - w)` and `stock x (1 + w)` for a reported site, x 0.7 and x 1.3 for an assumed
+one. Saved runs record the readings they used. The site table and timeline show per site
+"reported 1,240 kg on 20 Nov (18 days old), consent <ref>" or "assumed: 4 weeks of cover",
+and Time to Survive says which it rests on.
+
+Acceptance:
+- [ ] The platform's responses validate against `v1.yaml`; requests without the bearer key
+      get 401; pages are stable for a cursor (Kotlin tests). Ingest parses the contract's
+      examples (pytest).
+- [ ] Ingest stores consented, mapped readings as above and drops the rest with their
+      reason; no reading without consent reaches the database (test against Postgres);
+      re-running adds nothing.
+- [ ] Rule tests: latest reading by `as_of` among those received by T; half-width 5% at
+      age 0, 19% at 4 weeks; not used after 13 weeks; confidence unchanged by age.
+- [ ] A run with no readings gives exactly today's results (test).
+- [ ] A site with a reading starts the run with that stock and its own bounds; a saved run
+      reopens with the same readings even after newer ones arrive (test).
+- [ ] The UI shows per site whether stock is reported or assumed, the reading's date, age
+      and consent; reported figures are marked synthetic.
+
 ### C3. Substitution: "who can step in, and how fast?"
 
 Input: the scenario from C2.
@@ -468,7 +552,7 @@ split).
 | `production` | market | flow | USGS | - |
 | `capacity` | site | flow | announcements, owners | shared |
 | `consumption` | site | flow | owners | shared |
-| `stock` | site, node_group, market | stock | owners | confidential total (node_group) |
+| `stock` | site, node_group, market | stock | owners; the corporate platform (C2a) | confidential total (node_group); named per site only with the owner's consent for this deployment (ADR 0021) |
 | `spare_capacity` | site, node_group | flow | owners | confidential total (node_group) |
 
 A request's legal basis can override the path (e.g. an emergency request under IMERA that

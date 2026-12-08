@@ -136,8 +136,10 @@ Decisions: ADR 0021 (2026-12-08): reported data only, never derived; inventory f
 only; pulled by ingest; a narrow contract translated on our side; only readings with
 consent for the deployment cross.
 
-- [ ] SPEC: inventory readings in C2 (reported stock replaces the bounds per site, ageing
-      trust, reading dates shown), the platform contract, the consent rule; Vova approves
+- [x] SPEC C2a: the platform contract, ingest with the consent rule, the age rule (range
+      widens with the square root of age, cut-off at 13 weeks, confidence unchanged),
+      per-site bounds in runs; table 4.4 lets site stock cross named with consent
+      (approved 2026-12-08)
 - [ ] `protocol/platform-api/v1.yaml` with example responses
 - [ ] `services/platform` (Kotlin, Spring Boot, Gradle Kotlin DSL, JUnit 5): deterministic
       synthetic readings, bearer key, responses checked against the contract; CI job
