@@ -81,6 +81,7 @@ export const DataRequestResponse = z.object({
 });
 
 export const DataRequestList = z.object({ requests: z.array(DataRequestResponse) });
+export type DataRequestList = z.infer<typeof DataRequestList>;
 
 export const DataRequestParams = z.object({ id: z.uuid() });
 

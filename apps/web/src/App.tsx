@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
 import { AlertsView } from './alerts/AlertsView.tsx';
 import { SignIn } from './auth/SignIn.tsx';
+import { RequestsView } from './requests/RequestsView.tsx';
 import { useSession } from './auth/useSession.ts';
 import { NetworkView } from './network/NetworkView.tsx';
 import { Overview } from './overview/Overview.tsx';
 import { ScenarioView } from './scenario/ScenarioView.tsx';
 
-type Route = 'overview' | 'network' | 'scenario' | 'alerts';
+type Route = 'overview' | 'network' | 'scenario' | 'alerts' | 'requests';
 
 function routeOf(hash: string): Route {
   if (hash.startsWith('#/network')) return 'network';
   if (hash.startsWith('#/scenario')) return 'scenario';
   if (hash.startsWith('#/alerts')) return 'alerts';
+  if (hash.startsWith('#/requests')) return 'requests';
   return 'overview';
 }
 
@@ -46,6 +48,9 @@ export function App() {
           <a href="#/alerts" aria-current={route === 'alerts' ? 'page' : undefined}>
             Alerts
           </a>
+          <a href="#/requests" aria-current={route === 'requests' ? 'page' : undefined}>
+            Ask the owners
+          </a>
         </nav>
         {signedIn && (
           <div className="user">
@@ -75,6 +80,8 @@ export function App() {
           <ScenarioView />
         ) : route === 'alerts' ? (
           <AlertsView />
+        ) : route === 'requests' ? (
+          <RequestsView />
         ) : (
           <Overview />
         )}

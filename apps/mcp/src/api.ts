@@ -23,7 +23,6 @@ export interface Api {
 
 type ImportsResponse = ReturnType<typeof ImportsResponse.parse>;
 type ScenarioResponse = ReturnType<typeof ScenarioResponse.parse>;
-type DataRequestList = ReturnType<typeof DataRequestList.parse>;
 type DataRequestResponse = ReturnType<typeof DataRequestResponse.parse>;
 
 export class ApiError extends Error {

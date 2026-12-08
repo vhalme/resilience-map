@@ -741,10 +741,11 @@ and material steps, not through space. Mockups: the "Resilience Map" design canv
    3. **How big:** the gap curve per step, observed past and scenario band, with and
       without substitutes; a second scenario can be overlaid.
    - **Timeline** (shared by all three): from the observed past to the scenario horizon;
-     drag, step or play. An **"as known then / as known now"** toggle shows the data as of
-     a past vintage.
-3. **Market panel** (drill-down from a market): inflows by origin and site, draws by site,
-   unattributed, stock, the market balance, the sharing rule, and "ask the owners" (C4).
+     drag, step or play. *Not built:* overlaying a second scenario, and an "as known then /
+     as known now" toggle in the screen (the API and the agent take an as-of date).
+3. **Market panel** (drill-down from a market): *built as the evidence panel of a market in
+   the supply network* (inflow, known draws, the balance and its flag, flows by origin and
+   site); asking the owners is its own screen (5).
 4. **Supply network** (drill-down from a market or site): a node-and-link graph.
    - **Selection:** a start node (market or site), a depth of 1-3 edges in both directions,
      and a month.
@@ -767,10 +768,14 @@ and material steps, not through space. Mockups: the "Resilience Map" design canv
      as buttons (the keyboard path through the graph).
    - Acceptance: every node is a focusable button; axe clean; selection, layout and balance
      are unit-tested; the neighbourhood query is tested on a fixture with a cycle.
-5. **Requests:** create an owner request (field, node group, legal basis, k), see the
-   aggregate or the suppression. Owners answer in the Electron owner client (C8).
-6. **Ask:** the analyst agent chat (C7), answers with citations.
-7. **Audit:** the log (admin).
+5. **Ask the owners** (`#/requests`): create an owner request (group, figure, unit,
+   largest plausible answer, k, legal basis, deadline), see each request's released total
+   or its suppression. Owners answer in the Electron owner client (C8).
+6. **Alerts** (`#/alerts`, C6): supply events from news, checked against their text, with
+   Open as scenario.
+7. **Ask:** the analyst agent (C7) runs in any MCP client (Claude Desktop, Claude Code) or
+   from the command line (`pnpm --filter @resmap/mcp ask`); *no chat screen in the web app*.
+8. **Audit:** verified from the command line (`pnpm audit:verify`); *no screen*.
 
 Every screen:
 - every number shows its range and confidence; its evidence panel shows observations, rule
@@ -782,9 +787,9 @@ Every screen:
   colour-blind users and in a black-and-white printed briefing;
 - a footer with source attributions.
 
-**Briefing export:** a one-page summary of a scenario run: assumptions, exposed sectors,
-timing, substitutes, with the range and source of every number, and the run's id and as-of
-date.
+**Briefing export** (*not built*, §7): a one-page summary of a scenario run: assumptions,
+exposed sectors, timing, substitutes, with the range and source of every number, and the
+run's id and as-of date.
 
 ## 6. Non-functional
 
@@ -813,6 +818,11 @@ date.
 
 **Confidential aggregation**
 - Secure comparison (dominance rule) on shared data; TEE attestation.
+
+**Interface**
+- The briefing export, overlaying a second scenario, an as-of toggle in the screens, and
+  chat and audit screens (the agent runs in MCP clients and on the command line; the audit
+  chain is verified on the command line).
 
 **Evidence pipeline** (ADR 0025)
 - Snapshots and stored derived values, batch recompute on a rule change, conflict rules
