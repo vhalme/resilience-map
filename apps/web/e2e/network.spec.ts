@@ -64,6 +64,7 @@ const network = {
       inflow: q(575, false, 'derived'),
       knownDraws: q(731, true, 'derived'),
       residual: { ...q(-156, true, 'derived'), p10: -156, p50: -156, p90: -156 },
+      flag: 'draws_exceed_supply',
     },
   ],
 };
@@ -115,7 +116,7 @@ test('real inflow is not labelled synthetic when draws are', async ({ page }) =>
   const inflow = page.getByRole('figure').filter({ hasText: 'Inflow this month' });
   await expect(inflow).toContainText('575 kg/month');
   await expect(inflow).not.toContainText('Synthetic');
-  await expect(page.getByText('Drawn from stock or from supply we do not see')).toBeVisible();
+  await expect(page.getByText(/Flagged: known sites drew more than came in/)).toBeVisible();
 });
 
 test('reaches a flow and its evidence from the keyboard', async ({ page }) => {

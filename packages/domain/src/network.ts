@@ -99,6 +99,12 @@ export interface MarketBalance {
    * don't see. Never clipped to zero.
    */
   residual: Quantity;
+  /**
+   * SPEC C1 consistency check, flagged and never fixed: known sites drew more than came in
+   * (central values). Causes: draws from stock, supply we don't see, double counting, a
+   * stale figure or a bad match.
+   */
+  flag: 'draws_exceed_supply' | null;
 }
 
 /**
@@ -136,5 +142,11 @@ export function marketBalance(
     p50: inflow.p50 - knownDraws.p50,
     p90: inflow.p90 - knownDraws.p10,
   };
-  return { market, inflow, knownDraws, residual };
+  return {
+    market,
+    inflow,
+    knownDraws,
+    residual,
+    flag: knownDraws.p50 > inflow.p50 ? 'draws_exceed_supply' : null,
+  };
 }

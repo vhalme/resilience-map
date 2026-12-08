@@ -90,3 +90,16 @@ test('has no WCAG 2.1 A/AA violations', async ({ page }) => {
   const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
   expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([]);
 });
+
+test('a value opens its evidence: source, period, received, basis, confidence, range', async ({
+  page,
+}) => {
+  await open(page);
+  const card = page.getByRole('figure').filter({ hasText: 'Share still allowed (stated)' });
+  await card.getByRole('button', { name: 'Evidence' }).click();
+  const panel = card.locator('dl');
+  for (const term of ['Source', 'Period described', 'Received', 'Basis', 'Confidence', 'Range'])
+    await expect(panel.getByText(term, { exact: true })).toBeVisible();
+  await expect(panel).toContainText('Synthetic news items (eval)');
+  await expect(panel).toContainText('P10 0.4 · P50 0.4 · P90 0.4 share');
+});

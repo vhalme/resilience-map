@@ -48,9 +48,9 @@ export function EvidencePanel({ body, selected, onSelect, format }: Props) {
             <QuantityView label="Drawn by known sites" value={balance.knownDraws} />
             <QuantityView
               label={
-                balance.residual.p50 >= 0
+                balance.flag === null
                   ? 'Unattributed: no known site accounts for it'
-                  : 'Drawn from stock or from supply we do not see'
+                  : 'Flagged: known sites drew more than came in (from stock, or supply we do not see)'
               }
               value={{
                 ...balance.residual,

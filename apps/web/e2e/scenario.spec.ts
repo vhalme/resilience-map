@@ -164,6 +164,10 @@ test('runs a scenario, gives it an address, and follows the timeline', async ({ 
   await expect(
     page.getByText(/Short from week 1; not recovered within 4 weeks; on reported stock/),
   ).toBeVisible();
+  // Ranges are labelled as what they are: stock bounds, not probabilities (SPEC C2)
+  await expect(
+    page.getByText(/Range: low and high stock runs \(bounds,\s*not P10–P90\)/),
+  ).toBeVisible();
 });
 
 test('says where each site’s starting stock comes from (SPEC C2a)', async ({ page }) => {

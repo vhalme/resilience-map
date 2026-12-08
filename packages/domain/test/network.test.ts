@@ -161,3 +161,43 @@ describe('marketBalance', () => {
     expect(marketBalance('DE', [], [kg(10)])).toBeNull();
   });
 });
+
+// SPEC C1: the balance holds for every market and month, and over-drawn markets are flagged.
+describe('market balance across markets and months', () => {
+  const v = (p50: number, spread = 0): Quantity => ({
+    p10: p50 - spread,
+    p50,
+    p90: p50 + spread,
+    unit: 'kg/month',
+    confidence: 0.9,
+    basis: 'reported',
+    synthetic: false,
+    source: { id: 'eurostat-comext', name: 'Eurostat Comext' },
+    period: { start: '2026-09-01', end: '2026-09-30', fromSource: true },
+    receivedAt: '2026-11-13T00:00:00Z',
+  });
+  // market, month -> inflows and known draws (invented)
+  const cases: [string, number[], number[]][] = [
+    ['market:DE:gallium 2026-08', [575, 327, 14], [400, 150]],
+    ['market:DE:gallium 2026-09', [100], [300, 50]], // over-drawn
+    ['market:FR:gallium 2026-09', [40, 2], []],
+    ['market:IT:gallium 2026-09', [10], [10]], // exactly balanced
+  ];
+
+  it.each(cases)(
+    '%s: inflow = known draws + residual, flagged only when over-drawn',
+    (m, ins, outs) => {
+      const b = marketBalance(
+        m,
+        ins.map((x) => v(x, 2)),
+        outs.map((x) => v(x, 1)),
+      )!;
+      expect(b.inflow.p50).toBeCloseTo(b.knownDraws.p50 + b.residual.p50, 9);
+      expect(b.residual.p10).toBeLessThanOrEqual(b.residual.p50);
+      expect(b.residual.p50).toBeLessThanOrEqual(b.residual.p90);
+      const drawn = outs.reduce((a, x) => a + x, 0);
+      const supplied = ins.reduce((a, x) => a + x, 0);
+      expect(b.flag).toBe(drawn > supplied ? 'draws_exceed_supply' : null);
+    },
+  );
+});

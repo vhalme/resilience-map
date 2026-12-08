@@ -56,6 +56,8 @@ export const NetworkResponse = z.object({
       inflow: QuantitySchema,
       knownDraws: QuantitySchema,
       residual: QuantitySchema,
+      /** SPEC C1: known draws exceed this month's supply (flagged, never fixed) */
+      flag: z.enum(['draws_exceed_supply']).nullable(),
     }),
   ),
 });

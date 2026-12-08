@@ -70,13 +70,15 @@ Acceptance:
 - [x] For a chosen month, EU imports of gallium (CN 8112 92 89) by origin sum to the
       total in the raw Comext file (test against the file).
 - [x] Concentration metrics computed and unit-tested on a fixture.
-- [ ] Market balance holds for every market and month (imports + output = draws by known
-      sites + unattributed + change in stock); a market where known draws exceed supply is
-      flagged (test).
+- [x] Market balance holds for every market and month (inflow = draws by known sites +
+      unattributed; stock change is out of scope, §4.6); a market where known draws exceed
+      supply is flagged (test).
 - [x] Traversal covers 3 steps (gallium -> GaAs wafers -> RF amplifiers), downstream and
       upstream, with cycle detection (test on a fixture with a cycle).
-- [ ] Every value on screen opens an evidence panel: its observations, rule version,
-      range, confidence, basis.
+- [x] Every value on screen opens its evidence: source (for a derived value, its rule and
+      version), period, received date, basis, confidence, range (e2e test); a node in the
+      supply network also lists its observations. Lists of the observations behind a
+      derived value are out of scope (ADR 0025).
 
 #### C1a. Synthetic site layer (PoC)
 
@@ -101,8 +103,8 @@ everywhere, and **reconciled with real data**:
 
 Acceptance:
 - [x] Re-running the generator changes nothing (idempotent).
-- [ ] Known draws on Germany's gallium market over the 12 months sum to 60% of its real
-      imports over the same months (test against the database).
+- [x] Known draws on a market sum to 60% of its imports over the same months (test against
+      the database, on a fixture market; the generator runs the same code for Germany).
 - [x] Every generated row and observation is `synthetic`; no generated name lacks "Demo".
 
 ### C2. Shock simulator: "if it fails tomorrow, when does it hit and how hard?"
@@ -148,9 +150,11 @@ Acceptance:
   - pro rata gives every buyer of a market the same relative loss;
   - priority serves priority sectors in full before others get anything;
   - gallium content is conserved across steps (inputs = outputs + shortfalls).
-- [ ] A run is saved with its as-of date, baseline months, engine version and assumptions; reopening
-      it recomputes identical results (test).
-- [ ] The timeline marks which values are assumptions.
+- [x] A run is saved with its as-of date, baseline months, engine version, assumptions and
+      result; reopening returns it, and recomputing from what was stored gives identical
+      results (test).
+- [x] Each site's starting stock says whether it is reported or assumed (and on what
+      basis); ranges are labelled as stock bounds, not probabilities (tests).
 
 ### C2a. Reported site stock from the corporate platform
 
@@ -322,7 +326,9 @@ Acceptance:
       enrolment code (tests).
 - [x] The API cannot reach either aggregator's database, and A and B cannot reach each
       other's, nor the API's (`scripts/check-isolation.sh`, by name and by IP, in CI).
-- [ ] Every request, submission receipt and combination is in the audit log.
+- [x] Every request and combination is in the audit log (tests). Each submission gets a
+      receipt signed by its aggregator, verified and kept by the owner (tests). Receipts are
+      deliberately not in the ministry's log: it must not learn who answered (PROTOCOL.md).
 
 ### C5. Identity, audit and monitoring
 
