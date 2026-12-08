@@ -53,6 +53,8 @@ jobs:
           node-version: 24
           cache: pnpm
       - uses: astral-sh/setup-uv@v10
+      # The Helm chart (ADR 0023), checked by `pnpm check:chart`
+      - uses: azure/setup-helm@v5
       # The Kotlin platform stand-in (ADR 0021), checked by `pnpm check:platform`
       - uses: actions/setup-java@v6
         with:

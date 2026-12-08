@@ -225,9 +225,12 @@ kind, local state; Exoscale code only; CD to kind inside CI on a tag; Terraform 
 OpenTofu-compatible.
 
 - [x] ADR 0023 (2026-12-08)
-- [ ] Helm chart `infra/helm/resmap`: api, web, aggregator (A and B from one template),
-      platform stand-in, migrate Job, monthly ingest CronJob, NetworkPolicies;
-      `helm lint` and kubeconform
+- [x] Helm chart `infra/helm/resmap`: api (migrations in its init container), web,
+      aggregator A and B from one template in their own namespaces, platform stand-in,
+      monthly ingest CronJob (new Python image), a CloudNativePG cluster per operator,
+      default-deny NetworkPolicies with the allowed paths; NodePorts on localhost (ADR 0023
+      revised). `pnpm check:chart`: helm lint --strict, render, kubeconform with the CRD
+      catalogue (31 resources valid); `scripts/build-images.sh` (2026-12-08)
 - [ ] Terraform `envs/kind`: cluster, Calico, ingress, CloudNativePG, Keycloak operator,
       monitoring, namespaces and secrets; step-by-step README (first Terraform)
 - [ ] Deploy script; health and isolation checks in the cluster

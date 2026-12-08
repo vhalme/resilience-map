@@ -1,0 +1,40 @@
+{{- if .Values.ingest.enabled }}
+{{- $ns := .Values.namespaces.api }}
+# The monthly trade-data run (PLAN Phase 1, ADR 0023 decision 7): the newest 12 Comext
+# months from Eurostat, then the synthetic site layer, as the API's own login role
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ingest-monthly
+  namespace: {{ $ns }}
+  labels: {{- include "resmap.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.ingest.schedule | quote }}
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels: { app.kubernetes.io/name: ingest, app.kubernetes.io/part-of: resmap }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          containers:
+            - name: ingest
+              {{- include "resmap.image" (dict "root" . "name" "ingest") | nindent 14 }}
+              {{- include "resmap.securityContext" . | nindent 14 }}
+              command: [sh, -c]
+              args:
+                - resmap-ingest comext --latest 12 --cache /tmp/comext && resmap-ingest synthetic
+              env:
+                - name: APP_DB_PASSWORD
+                  valueFrom: { secretKeyRef: { name: api-secrets, key: APP_DB_PASSWORD } }
+                - name: DATABASE_URL
+                  value: postgres://resmap_api:$(APP_DB_PASSWORD)@api-db-rw:5432/resmap
+              volumeMounts: [{ name: tmp, mountPath: /tmp }]
+              resources:
+                requests: { cpu: 100m, memory: 256Mi }
+                limits: { memory: 2Gi }
+          volumes: [{ name: tmp, emptyDir: {} }]
+{{- end }}

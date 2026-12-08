@@ -1,0 +1,61 @@
+{{- /*
+Aggregators A and B (ADRs 0020, 0021): one service, two operators, each in its own
+namespace with its own database. Keys come from that namespace's `aggregator-keys` secret
+(Terraform), its database URL from CloudNativePG's `aggregator-db-app` secret.
+*/ -}}
+{{- $root := . }}
+{{- range $p := list
+  (dict "party" "A" "ns" $root.Values.namespaces.aggregatorA "port" 3201 "nodePort" $root.Values.nodePorts.aggregatorA)
+  (dict "party" "B" "ns" $root.Values.namespaces.aggregatorB "port" 3202 "nodePort" $root.Values.nodePorts.aggregatorB) }}
+{{- $lower := lower $p.party }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aggregator
+  namespace: {{ $p.ns }}
+  labels: {{- include "resmap.labels" $root | nindent 4 }}
+spec:
+  replicas: 1
+  selector: { matchLabels: { app.kubernetes.io/name: aggregator } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: aggregator, app.kubernetes.io/part-of: resmap }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: aggregator
+          {{- include "resmap.image" (dict "root" $root "name" "aggregator") | nindent 10 }}
+          {{- include "resmap.securityContext" $root | nindent 10 }}
+          ports: [{ name: http, containerPort: {{ $p.port }} }]
+          envFrom:
+            - secretRef: { name: aggregator-keys }
+          env:
+            - { name: AGGREGATOR_PARTY, value: {{ $p.party }} }
+            - name: AGGREGATOR_{{ $p.party }}_DATABASE_URL
+              valueFrom: { secretKeyRef: { name: aggregator-db-app, key: uri } }
+            - { name: HOST, value: 0.0.0.0 }
+            - { name: PORT, value: '{{ $p.port }}' }
+            - { name: API_URL, value: 'http://api.{{ $root.Values.namespaces.api }}.svc:3000' }
+            - { name: OIDC_TOKEN_URL, value: '{{ $root.Values.internal.keycloak }}/protocol/openid-connect/token' }
+            - { name: AGGREGATOR_{{ $p.party }}_CLIENT_ID, value: aggregator-{{ $lower }} }
+            - { name: POLL_MS, value: '{{ $root.Values.aggregators.pollMs }}' }
+            - { name: OTEL_SERVICE_NAME, value: aggregator-{{ $lower }} }
+            {{- include "resmap.otel" $root | nindent 12 }}
+          readinessProbe:
+            httpGet: { path: /v1/health, port: http }
+            periodSeconds: 5
+          resources: {{- toYaml $root.Values.resources.small | nindent 12 }}
+---
+# Owners reach their aggregator directly (ADR 0020 decision 1): on kind, a localhost port
+apiVersion: v1
+kind: Service
+metadata:
+  name: aggregator
+  namespace: {{ $p.ns }}
+  labels: {{- include "resmap.labels" $root | nindent 4 }}
+spec:
+  type: NodePort
+  selector: { app.kubernetes.io/name: aggregator }
+  ports: [{ name: http, port: {{ $p.port }}, targetPort: http, nodePort: {{ $p.nodePort }} }]
+{{- end }}

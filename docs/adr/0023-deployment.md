@@ -11,8 +11,12 @@ reachable only by that operator (ADR 0020 decision 2).
 ## Decisions
 
 1. **Terraform owns the environment; Helm owns our applications.** Terraform creates the
-   cluster and what every release relies on: the network plugin, ingress, the Postgres
-   operator, Keycloak's operator, monitoring, namespaces and their secrets. Our chart
+   cluster and what every release relies on: the network plugin, the Postgres operator,
+   Keycloak's operator, monitoring, namespaces and their secrets. *Revised 2026-12-08:* no
+   ingress controller on kind. The API's session cookies are `__Host-` cookies marked
+   Secure, which browsers accept over plain HTTP from `localhost` only, so each public
+   service is a NodePort on its own localhost port; in a cloud, an Ingress or Gateway with
+   TLS and real hostnames takes over. (ingress-nginx is also retired since 2026.) Our chart
    (`infra/helm/resmap`) deploys our services; `helm upgrade` runs it, from a script
    locally and from CD. *Rejected:* Terraform installing our chart through its Helm
    provider: one command, but every release would live in Terraform state and fight CD.
@@ -43,9 +47,11 @@ reachable only by that operator (ADR 0020 decision 2).
    applies Terraform, installs the chart, checks health and runs the isolation test in the
    cluster. CD to a lasting cluster is a later switch.
 
-7. **Jobs:** database migrations as a Helm pre-install/pre-upgrade Job; the monthly Comext
-   ingest as a CronJob with its own Python image; the aggregators migrate their own
-   databases when they start, as in Compose.
+7. **Jobs:** the API's migrations run in an init container of the API (*revised
+   2026-12-08:* a pre-install hook would run before the database the same release creates;
+   Kysely's migration lock keeps parallel pods safe); the monthly Comext ingest as a
+   CronJob with its own Python image; the aggregators migrate their own databases when
+   they start, as in Compose.
 
 8. **Terraform, kept compatible with OpenTofu.** The ad names Terraform. OpenTofu, the
    Linux Foundation fork under an open licence, runs the same code; a government buyer may

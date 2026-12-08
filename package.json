@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "check": "pnpm format && pnpm lint && pnpm typecheck && pnpm arch && python3 -I scripts/check-dockerfile.py && pnpm test && pnpm check:ingest && pnpm check:platform && pnpm check:observability",
+    "check": "pnpm format && pnpm lint && pnpm typecheck && pnpm arch && python3 -I scripts/check-dockerfile.py && pnpm test && pnpm check:ingest && pnpm check:platform && pnpm check:chart && pnpm check:observability",
     "format": "prettier --check .",
     "format:fix": "prettier --write .",
     "lint": "eslint .",
@@ -25,7 +25,8 @@
     "check:isolation": "scripts/check-isolation.sh",
     "check:platform": "cd services/platform && ./gradlew check --quiet --console=plain",
     "owners:synthetic": "pnpm --filter @resmap/owner-client synthetic",
-    "e2e:stack": "scripts/e2e-stack.sh"
+    "e2e:stack": "scripts/e2e-stack.sh",
+    "check:chart": "scripts/check-chart.sh"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

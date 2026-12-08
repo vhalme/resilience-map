@@ -1,0 +1,9 @@
+apiVersion: v2
+name: resmap
+description: >-
+  Resilience Map's own services (ADR 0023): API, web app, aggregators A and B, the corporate
+  platform stand-in, their databases (CloudNativePG), the monthly ingest, and the
+  NetworkPolicies that keep each operator's database to that operator.
+type: application
+version: 0.1.0
+appVersion: dev

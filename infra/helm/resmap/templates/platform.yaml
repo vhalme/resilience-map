@@ -1,0 +1,48 @@
+{{- if .Values.platform.enabled }}
+{{- $ns := .Values.namespaces.platform }}
+# The corporate platform stand-in (ADR 0021): another organisation's system, in its own
+# namespace; ingest reaches it on a localhost port
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: platform
+  namespace: {{ $ns }}
+  labels: {{- include "resmap.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector: { matchLabels: { app.kubernetes.io/name: platform } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: platform, app.kubernetes.io/part-of: resmap }
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: platform
+          {{- include "resmap.image" (dict "root" . "name" "platform") | nindent 10 }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+          ports: [{ name: http, containerPort: 3400 }]
+          envFrom:
+            - secretRef: { name: platform-secrets }
+          readinessProbe:
+            httpGet: { path: /v1/health, port: http }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: platform
+  namespace: {{ $ns }}
+  labels: {{- include "resmap.labels" . | nindent 4 }}
+spec:
+  type: NodePort
+  selector: { app.kubernetes.io/name: platform }
+  ports: [{ name: http, port: 3400, targetPort: http, nodePort: {{ .Values.nodePorts.platform }} }]
+{{- end }}

@@ -1,0 +1,54 @@
+# Defaults for a local kind cluster made by infra/terraform/envs/kind (ADR 0023).
+
+image:
+  # Each image is <prefix><name>:<tag>: resmap/api:dev locally, ghcr.io/<owner>/resmap-api in CI
+  prefix: resmap/
+  tag: dev
+  pullPolicy: IfNotPresent
+
+# One namespace per operator (ADR 0023 decision 2); Terraform creates them and their secrets
+namespaces:
+  api: resmap-api
+  aggregatorA: resmap-aggregator-a
+  aggregatorB: resmap-aggregator-b
+  platform: resmap-platform
+  identity: resmap-identity
+  monitoring: resmap-monitoring
+
+# Where people and apps reach the services. On kind: NodePorts on localhost (the session
+# cookies need a secure context, which browsers grant to http://localhost only).
+public:
+  web: http://localhost:8090
+  api: http://localhost:8100
+  issuer: http://localhost:8190/realms/resmap
+nodePorts:
+  web: 30090
+  api: 30100
+  aggregatorA: 30201
+  aggregatorB: 30202
+  platform: 30400
+
+# How services reach each other inside the cluster
+internal:
+  keycloak: http://resmap-keycloak-service.resmap-identity.svc:8080/realms/resmap
+  otel: http://otel-collector.resmap-monitoring.svc:4318
+
+postgres:
+  instances: 1
+  storage: 1Gi
+
+aggregators:
+  pollMs: 10000
+
+ingest:
+  enabled: true
+  # Comext publishes mid-month: the 16th at 06:00 UTC
+  schedule: '0 6 16 * *'
+
+platform:
+  enabled: true
+
+resources:
+  small:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }

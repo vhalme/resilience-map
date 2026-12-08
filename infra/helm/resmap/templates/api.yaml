@@ -1,0 +1,75 @@
+{{- $ns := .Values.namespaces.api }}
+# The API (ADR 0016-0020). Its init container migrates the schema as the database owner
+# and creates the API's own login role (Kysely's migration lock keeps parallel pods safe);
+# the API then connects with that role only.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: {{ $ns }}
+  labels: {{- include "resmap.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector: { matchLabels: { app.kubernetes.io/name: api } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: api, app.kubernetes.io/part-of: resmap }
+    spec:
+      automountServiceAccountToken: false
+      initContainers:
+        - name: migrate
+          {{- include "resmap.image" (dict "root" . "name" "migrate") | nindent 10 }}
+          {{- include "resmap.securityContext" . | nindent 10 }}
+          env:
+            - name: OWNER_PASSWORD
+              valueFrom: { secretKeyRef: { name: api-db-superuser, key: password } }
+            - name: DATABASE_URL_OWNER
+              value: postgres://postgres:$(OWNER_PASSWORD)@api-db-rw:5432/resmap
+            - name: APP_DB_USER
+              value: resmap_api
+            - name: APP_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: api-secrets, key: APP_DB_PASSWORD } }
+          resources: {{- toYaml .Values.resources.small | nindent 12 }}
+      containers:
+        - name: api
+          {{- include "resmap.image" (dict "root" . "name" "api") | nindent 10 }}
+          {{- include "resmap.securityContext" . | nindent 10 }}
+          ports: [{ name: http, containerPort: 3000 }]
+          env:
+            - name: APP_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: api-secrets, key: APP_DB_PASSWORD } }
+            - name: DATABASE_URL
+              value: postgres://resmap_api:$(APP_DB_PASSWORD)@api-db-rw:5432/resmap
+            - { name: PORT, value: '3000' }
+            - { name: OIDC_ISSUER, value: {{ .Values.public.issuer | quote }} }
+            - { name: OIDC_DISCOVERY_URL, value: {{ .Values.internal.keycloak | quote }} }
+            - { name: OIDC_CLIENT_ID, value: resmap-web }
+            - name: OIDC_CLIENT_SECRET
+              valueFrom: { secretKeyRef: { name: api-secrets, key: OIDC_CLIENT_SECRET } }
+            - { name: WEB_ORIGIN, value: {{ .Values.public.web | quote }} }
+            - name: TENANT_SIGNING_KEYS
+              valueFrom: { secretKeyRef: { name: api-secrets, key: TENANT_SIGNING_KEYS } }
+            - name: AGGREGATOR_LIST
+              valueFrom: { secretKeyRef: { name: api-secrets, key: AGGREGATOR_LIST } }
+            - { name: OTEL_SERVICE_NAME, value: resmap-api }
+            {{- include "resmap.otel" . | nindent 12 }}
+          readinessProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /api/health, port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources: {{- toYaml .Values.resources.small | nindent 12 }}
+---
+# Reachable by the web app and the aggregators inside, and by the owner client on localhost
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: {{ $ns }}
+  labels: {{- include "resmap.labels" . | nindent 4 }}
+spec:
+  type: NodePort
+  selector: { app.kubernetes.io/name: api }
+  ports: [{ name: http, port: 3000, targetPort: http, nodePort: {{ .Values.nodePorts.api }} }]

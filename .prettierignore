@@ -12,3 +12,5 @@ ingest/
 infra/observability/grafana/dashboards/
 services/platform/
 apps/owner-client/out/
+# Helm templates are Go templates, not YAML
+infra/helm/*/templates/

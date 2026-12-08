@@ -1,0 +1,27 @@
+{{- /*
+One Postgres per operator, each in that operator's namespace (ADR 0020 decision 2, ADR 0023
+decision 2), run by CloudNativePG. The API's database has superuser access for its
+migrations, which create the API's login role; the aggregators' do not need it.
+*/ -}}
+{{- $root := . }}
+{{- range $db := list
+  (dict "name" "api-db" "ns" $root.Values.namespaces.api "database" "resmap" "owner" "resmap_owner" "superuser" true)
+  (dict "name" "aggregator-db" "ns" $root.Values.namespaces.aggregatorA "database" "aggregator" "owner" "aggregator" "superuser" false)
+  (dict "name" "aggregator-db" "ns" $root.Values.namespaces.aggregatorB "database" "aggregator" "owner" "aggregator" "superuser" false) }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ $db.name }}
+  namespace: {{ $db.ns }}
+  labels: {{- include "resmap.labels" $root | nindent 4 }}
+spec:
+  instances: {{ $root.Values.postgres.instances }}
+  enableSuperuserAccess: {{ $db.superuser }}
+  bootstrap:
+    initdb:
+      database: {{ $db.database }}
+      owner: {{ $db.owner }}
+  storage:
+    size: {{ $root.Values.postgres.storage }}
+{{- end }}

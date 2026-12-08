@@ -1,0 +1,155 @@
+{{- /*
+ADR 0020 decision 2 and ADR 0023 decision 2 in Kubernetes: in every namespace of ours,
+nothing gets in or out unless allowed below. What matters most: each database accepts
+connections only from its own operator's pods (and CloudNativePG's operator), so the API
+cannot reach an aggregator's database and the aggregators cannot reach each other's or the
+API's. Public endpoints (web, API, aggregators, platform) accept connections from anywhere:
+they are reached through their localhost ports.
+*/ -}}
+{{- $root := . }}
+{{- $ns := .Values.namespaces }}
+{{- range $n := list $ns.api $ns.aggregatorA $ns.aggregatorB $ns.platform }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: {{ $n }}
+  labels: {{- include "resmap.labels" $root | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: {{ $n }}
+  labels: {{- include "resmap.labels" $root | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } } }]
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+{{- end }}
+
+{{- /* Databases: in from their own operator's app pods and CloudNativePG; out to the
+       Kubernetes API, which their instance manager talks to */ -}}
+{{- range $db := list
+  (dict "ns" $ns.api "cluster" "api-db" "clients" (list "api" "ingest"))
+  (dict "ns" $ns.aggregatorA "cluster" "aggregator-db" "clients" (list "aggregator"))
+  (dict "ns" $ns.aggregatorB "cluster" "aggregator-db" "clients" (list "aggregator")) }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $db.cluster }}
+  namespace: {{ $db.ns }}
+  labels: {{- include "resmap.labels" $root | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { cnpg.io/cluster: {{ $db.cluster }} } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app.kubernetes.io/name, operator: In, values: {{ toJson $db.clients }} }
+      ports: [{ port: 5432 }]
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: cnpg-system } }
+        - podSelector: { matchLabels: { cnpg.io/cluster: {{ $db.cluster }} } }
+  egress:
+    - {}
+{{- end }}
+---
+# API: in from anywhere (web app, aggregators, owner client); out to its database, Keycloak
+# and the collector
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api
+  namespace: {{ $ns.api }}
+  labels: {{- include "resmap.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: api } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports: [{ port: 3000 }]
+  egress:
+    - to: [{ podSelector: { matchLabels: { cnpg.io/cluster: api-db } } }]
+      ports: [{ port: 5432 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ $ns.identity }} } } }]
+      ports: [{ port: 8080 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ $ns.monitoring }} } } }]
+      ports: [{ port: 4318 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: web
+  namespace: {{ $ns.api }}
+  labels: {{- include "resmap.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: web } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports: [{ port: 8080 }]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/name: api } } }]
+      ports: [{ port: 3000 }]
+---
+# The monthly ingest: its database, and Eurostat over HTTPS
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingest
+  namespace: {{ $ns.api }}
+  labels: {{- include "resmap.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: ingest } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { cnpg.io/cluster: api-db } } }]
+      ports: [{ port: 5432 }]
+    - to: [{ ipBlock: { cidr: 0.0.0.0/0 } }]
+      ports: [{ port: 443 }]
+{{- range $p := list (dict "ns" $ns.aggregatorA "port" 3201) (dict "ns" $ns.aggregatorB "port" 3202) }}
+---
+# Aggregator: in from owners; out to its own database, the API, Keycloak and the collector
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aggregator
+  namespace: {{ $p.ns }}
+  labels: {{- include "resmap.labels" $root | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: aggregator } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports: [{ port: {{ $p.port }} }]
+  egress:
+    - to: [{ podSelector: { matchLabels: { cnpg.io/cluster: aggregator-db } } }]
+      ports: [{ port: 5432 }]
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ $ns.api }} } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: api } }
+      ports: [{ port: 3000 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ $ns.identity }} } } }]
+      ports: [{ port: 8080 }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: {{ $ns.monitoring }} } } }]
+      ports: [{ port: 4318 }]
+{{- end }}
+---
+# The platform stand-in: in from ingest on localhost; it calls nothing
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: platform
+  namespace: {{ $ns.platform }}
+  labels: {{- include "resmap.labels" . | nindent 4 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: platform } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 3400 }]
