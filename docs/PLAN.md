@@ -140,9 +140,13 @@ consent for the deployment cross.
       widens with the square root of age, cut-off at 13 weeks, confidence unchanged),
       per-site bounds in runs; table 4.4 lets site stock cross named with consent
       (approved 2026-12-08)
-- [ ] `protocol/platform-api/v1.yaml` with example responses
-- [ ] `services/platform` (Kotlin, Spring Boot, Gradle Kotlin DSL, JUnit 5): deterministic
-      synthetic readings, bearer key, responses checked against the contract; CI job
+- [x] `protocol/platform-api/v1.yaml` (OpenAPI 3.1) with example responses
+- [x] `services/platform` (Kotlin 2.4, Spring Boot 4.2, Gradle 9.9 wrapper with pinned
+      checksum, JUnit 5): deterministic synthetic readings from a seed, keyset cursor,
+      bearer key compared in constant time; tests check the contract's examples and live
+      responses against it, with a control that broken responses are caught; in
+      `pnpm check` and CI; Compose service on its own network, host port 3400
+      (2026-12-08). Telemetry for it is not wired yet
 - [ ] `resmap-ingest platform-inventory`: site mapping we hold, source = reporting company,
       platform as channel; drops and counts readings without consent (test)
 - [ ] Scenario and screens use the readings; which sites have reported stock is visible

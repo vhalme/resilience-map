@@ -44,6 +44,7 @@ ministry), `sam` / `sam-local` (analyst, demo stockpiling agency), `adam` / `ada
 | http://localhost:3300 | Grafana: dashboard "Resilience Map: API", logs, traces |
 | http://localhost:9090 | Prometheus: metrics and alert rules (after changing rules: `docker compose restart prometheus`) |
 | http://localhost:3201, :3202 | Aggregators A and B (owners' interface, PROTOCOL.md 7) |
+| http://localhost:3400 | Corporate platform stand-in (Kotlin, synthetic inventory readings; bearer `PLATFORM_API_KEY`) |
 
 For the Vite dev server (`pnpm --filter @resmap/web dev`, :5180) run the API on the host
 with `set -a; . ./.env; set +a; pnpm --filter @resmap/api dev`; add

@@ -10,7 +10,8 @@ import { kidOf, signingKeyFromSeed } from '../sign.ts';
  * - one request-signing key per demo tenant (ADR 0005, decision 5);
  * - per aggregator: HPKE, signing and peer keys; B's certification key;
  * - AGGREGATOR_LIST, the public aggregator list everyone pins (ADR 0020, decision 6);
- * - GOVERNMENT_PUBLIC_KEYS, the tenants' public keys the aggregators pin.
+ * - GOVERNMENT_PUBLIC_KEYS, the tenants' public keys the aggregators pin;
+ * - PLATFORM_API_KEY, the key ingest presents to the corporate platform stand-in.
  *
  * Adds only what is missing, so an existing .env keeps its keys; drops the pre-shared
  * AGGREGATOR_K_AB that `K_AB` derivation replaced. Production keys live in a KMS or HSM.
@@ -82,6 +83,9 @@ if (!env.has('AGGREGATOR_LIST') || listKeysAdded) {
   env.set('AGGREGATOR_LIST', JSON.stringify(list));
   if (!added.includes('AGGREGATOR_LIST')) added.push('AGGREGATOR_LIST');
 }
+
+// The ingest's bearer key for the corporate platform stand-in (ADR 0021 decision 5)
+ensure('PLATFORM_API_KEY', seed);
 
 // The tenants' public keys only, which the aggregators pin (PROTOCOL.md 3): they never get
 // a seed, so an aggregator cannot sign a request

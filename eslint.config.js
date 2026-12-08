@@ -11,6 +11,8 @@ export default tseslint.config(
       '**/coverage/**',
       '**/playwright-report/**',
       '**/test-results/**',
+      // Kotlin platform stand-in: Gradle output, not our JavaScript
+      'services/platform/**',
     ],
   },
   js.configs.recommended,

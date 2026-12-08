@@ -1,0 +1,183 @@
+openapi: 3.1.0
+info:
+  title: Corporate supply-chain platform (synthetic stand-in), inventory readings
+  version: '1'
+  description: |
+    The contract between the corporate platform stand-in (services/platform, Kotlin) and the
+    resilience map's ingest (SPEC C2a, ADR 0021). In the platform's own terms: its site and
+    company ids, its material codes, the consent its customer gave. The resilience map
+    translates it on its side. Every reading is synthetic.
+
+    Both sides test against this file: the platform checks its responses (and the examples
+    below) against it, the ingest parses the examples.
+servers:
+  - url: http://localhost:3400
+paths:
+  /v1/inventory-readings:
+    get:
+      summary: Inventory readings reported by the platform's customers, oldest first
+      description: |
+        Ordered by `reported_at`, then `reading_id`. Pass the `next_cursor` of one page as
+        `after` to get the next; a reading reported later always comes after the cursor,
+        so polling with the last cursor returns only new readings.
+      security:
+        - bearer: []
+      parameters:
+        - name: after
+          in: query
+          required: false
+          schema: { type: string, maxLength: 200 }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+      responses:
+        '200':
+          description: A page of readings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReadingPage' }
+              examples:
+                page:
+                  value:
+                    items:
+                      - reading_id: 0b6a1f40-6a1e-4c55-9a8e-2f1d3c4b5a60
+                        platform_site_id: PS-1001
+                        site_name: Demo Wafer Works, plant A
+                        company: { platform_company_id: PC-17, name: Demo Wafer Works }
+                        material: gallium
+                        quantity: '712.4'
+                        unit: kg
+                        as_of: '2026-11-30'
+                        reported_at: '2026-12-01T08:00:00Z'
+                        origin: customer_data
+                        consent:
+                          ref: consent-pc17-2026-01
+                          scope: public-sector:resmap-demo
+                          granted_at: '2026-09-01T00:00:00Z'
+                        synthetic: true
+                      - reading_id: 5c2e9d71-0f3b-4a8e-b6d4-7e1a2c3b4d50
+                        platform_site_id: PS-1002
+                        site_name: Demo Wafer Works, plant B
+                        company: { platform_company_id: PC-17, name: Demo Wafer Works }
+                        material: gallium
+                        quantity: '388'
+                        unit: kg
+                        as_of: '2026-11-30'
+                        reported_at: '2026-12-01T08:00:00Z'
+                        origin: customer_data
+                        consent: null
+                        synthetic: true
+                    next_cursor: MjAyNi0xMi0wMVQwODowMDowMFp8NWMyZTlkNzE
+        '400':
+          description: A malformed cursor or limit
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401':
+          description: Missing or wrong bearer key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /v1/health:
+    get:
+      summary: Liveness
+      responses:
+        '200':
+          description: Up
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { const: ok }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: One key per consumer, from configuration (PoC); mutual TLS or client credentials in production.
+  schemas:
+    ReadingPage:
+      type: object
+      additionalProperties: false
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Reading' }
+        next_cursor:
+          description: Pass as `after` for the next page; null when no reading was returned.
+          type: [string, 'null']
+    Reading:
+      type: object
+      additionalProperties: false
+      required:
+        - reading_id
+        - platform_site_id
+        - site_name
+        - company
+        - material
+        - quantity
+        - unit
+        - as_of
+        - reported_at
+        - origin
+        - consent
+        - synthetic
+      properties:
+        reading_id: { type: string, format: uuid }
+        platform_site_id: { type: string, minLength: 1, maxLength: 64 }
+        site_name: { type: string, minLength: 1, maxLength: 200 }
+        company:
+          type: object
+          additionalProperties: false
+          required: [platform_company_id, name]
+          properties:
+            platform_company_id: { type: string, minLength: 1, maxLength: 64 }
+            name: { type: string, minLength: 1, maxLength: 200 }
+        material:
+          description: The platform's material code
+          type: string
+          minLength: 1
+          maxLength: 64
+        quantity:
+          description: Stock on hand, a non-negative decimal as a string (no float rounding)
+          type: string
+          pattern: '^(0|[1-9][0-9]*)(\.[0-9]+)?$'
+        unit: { type: string, minLength: 1, maxLength: 16 }
+        as_of:
+          description: The day the stock was counted
+          type: string
+          format: date
+        reported_at:
+          description: When the customer reported it to the platform
+          type: string
+          format: date-time
+        origin:
+          description: Where the platform got it; inventory is always the customer's own data
+          enum: [customer_data]
+        consent:
+          description: The customer's consent to share this reading for public-sector use, or null
+          oneOf:
+            - type: 'null'
+            - type: object
+              additionalProperties: false
+              required: [ref, scope, granted_at]
+              properties:
+                ref: { type: string, minLength: 1, maxLength: 100 }
+                scope:
+                  description: Which public-sector deployment may use it
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                granted_at: { type: string, format: date-time }
+        synthetic:
+          description: Always true in the stand-in
+          const: true
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }

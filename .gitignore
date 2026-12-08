@@ -20,3 +20,8 @@ __pycache__/
 
 # Browser-tool scratch output
 .playwright-mcp/
+
+# Kotlin platform stand-in (Gradle)
+services/platform/build/
+services/platform/.gradle/
+services/platform/.kotlin/

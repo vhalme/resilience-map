@@ -223,6 +223,28 @@ services:
       timeout: 3s
       retries: 20
 
+  # Corporate platform stand-in (Kotlin, ADR 0021): another organisation's system, so on its
+  # own network; the resilience map's ingest reaches it through the host port only.
+  platform:
+    build: { context: ./services/platform }
+    environment:
+      PLATFORM_API_KEY: ${PLATFORM_API_KEY:-}
+    networks: [platform]
+    ports:
+      - '${PLATFORM_PORT:-3400}:3400'
+    healthcheck:
+      # /bin/sh is dash in this image; /dev/tcp needs bash
+      test:
+        [
+          'CMD',
+          'bash',
+          '-c',
+          "exec 3<>/dev/tcp/localhost/3400 && printf 'GET /v1/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q ok <&3",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
   # Monitoring (ADR 0019): services -> collector -> Prometheus / Loki / Tempo -> Grafana.
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.166.0
@@ -284,6 +306,7 @@ networks:
   api-data: {}
   aggregator-a: {}
   aggregator-b: {}
+  platform: {}
 
 volumes:
   aggregator-a-data:

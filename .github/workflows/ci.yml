@@ -53,6 +53,13 @@ jobs:
           node-version: 24
           cache: pnpm
       - uses: astral-sh/setup-uv@v10
+      # The Kotlin platform stand-in (ADR 0021), checked by `pnpm check:platform`
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: services/platform/*.gradle.kts
       - run: pnpm install --frozen-lockfile
       - name: Migrate the test database
         run: pnpm db:migrate
