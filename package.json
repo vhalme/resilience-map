@@ -23,7 +23,9 @@
     "ingest:monthly": "cd ingest && uv run resmap-ingest comext --latest 12 --cache ../data/raw/comext && uv run resmap-ingest synthetic",
     "check:observability": "bash scripts/check-observability.sh",
     "check:isolation": "scripts/check-isolation.sh",
-    "check:platform": "cd services/platform && ./gradlew check --quiet --console=plain"
+    "check:platform": "cd services/platform && ./gradlew check --quiet --console=plain",
+    "owners:synthetic": "pnpm --filter @resmap/owner-client synthetic",
+    "e2e:stack": "scripts/e2e-stack.sh"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -28,3 +28,6 @@ services/platform/.kotlin/
 
 # Owner client build output (electron-vite, electron-builder)
 apps/owner-client/out/
+
+# Synthetic owners' keys and receipts (demo tool, unencrypted on purpose)
+data/synthetic-owners/

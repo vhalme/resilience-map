@@ -92,6 +92,9 @@ Database tests run when `DATABASE_URL` and `DATABASE_URL_OWNER` are set, the agg
 when `AGGREGATOR_A_DATABASE_URL` is (all are in CI, which fails if they are missing).
 
 ```sh
+pnpm owners:synthetic  # answers open requests as the synthetic companies (demo; via B's codes)
+pnpm e2e:stack         # the whole loop on Compose: request, owner client, synthetic owners,
+                       # deadline, total released or suppressed (about 2 minutes)
 pnpm check:isolation   # each database reachable only from its own service (needs the
                        # images: docker compose build)
 ```

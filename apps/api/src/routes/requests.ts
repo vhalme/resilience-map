@@ -17,6 +17,11 @@ import type { RequestStore } from '../requests/store.ts';
 import { aggregateView } from './aggregation.ts';
 
 const HOUR = 3_600_000;
+/**
+ * Shortest time owners get to answer. An hour in any real deployment; only the full-stack
+ * test (compose.e2e.yaml) shortens it, to run a request from start to total in minutes.
+ */
+const MIN_LEAD_MS = Number(process.env.REQUEST_MIN_LEAD_SECONDS ?? 3600) * 1000;
 const MAX_DAYS = 90;
 
 /**
@@ -66,12 +71,12 @@ export function registerRequestRoutes(
       const deadline = new Date(b.deadline);
       const t = now();
       if (
-        deadline.getTime() < t.getTime() + HOUR ||
+        deadline.getTime() < t.getTime() + MIN_LEAD_MS ||
         deadline.getTime() > t.getTime() + MAX_DAYS * 24 * HOUR
       )
-        return reply
-          .code(422)
-          .send({ error: `the deadline must be between one hour and ${MAX_DAYS} days ahead` });
+        return reply.code(422).send({
+          error: `the deadline must be between ${MIN_LEAD_MS / 60_000} minutes and ${MAX_DAYS} days ahead`,
+        });
 
       const owners = await deps.store.targetGroupOwners(b.target_group);
       if (owners.length < Number(b.k_min))

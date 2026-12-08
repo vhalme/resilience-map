@@ -23,7 +23,13 @@ const db = createDb(need(`AGGREGATOR_${party}_DATABASE_URL`));
 await migrateToLatest(db);
 
 const aggregator = new Aggregator({ config, store: postgresStore(db), now: () => new Date(), log });
-const app = buildHttp({ aggregator, logger: log, health: () => ping(db) });
+const app = buildHttp({
+  aggregator,
+  logger: log,
+  health: () => ping(db),
+  // Enrolment attempts per address per 15 minutes; raised only by the full-stack test
+  enrolmentLimit: { max: Number(env.ENROLMENT_RATE_MAX ?? 10), windowMs: 15 * 60_000 },
+});
 
 const issuer = env.OIDC_ISSUER ?? 'http://localhost:8180/realms/resmap';
 const stopPolling = startPolling({

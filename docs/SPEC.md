@@ -430,7 +430,7 @@ Acceptance:
 - [x] Playwright drives the packaged app (`pnpm e2e`, stubbed services): the security
       settings from inside the window; the whole flow (sign in, enrol, answer, receipts)
       is driven against the running stack by `e2e:live`.
-- [ ] Full stack (`pnpm e2e:stack`): analyst request -> client answer + synthetic owners ->
+- [x] Full stack (`pnpm e2e:stack`): analyst request -> client answer + synthetic owners ->
       deadline -> both results -> combined total on the request, or suppressed below k.
 
 ### C9. Evidence and derived values

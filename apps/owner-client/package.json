@@ -11,7 +11,8 @@
     "build": "electron-vite build",
     "package": "electron-vite build && electron-builder --dir",
     "e2e": "electron-vite build && playwright test",
-    "e2e:live": "electron-vite build && OWNER_LIVE=1 playwright test e2e/live.spec.ts"
+    "e2e:live": "electron-vite build && OWNER_LIVE=1 playwright test e2e/live.spec.ts",
+    "synthetic": "tsx src/cli/synthetic-owners.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
@@ -24,6 +25,7 @@
     "electron-vite": "6.0.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "tsx": "4.23.15",
     "vite": "8.4.0",
     "zod": "4.6.7"
   }

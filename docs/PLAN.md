@@ -207,7 +207,14 @@ process; tests stubbed and full stack; synthetic owner generator.
       checks, no value or share in any encoding; forged receipts; invalid answers send
       nothing. Live (`e2e:live`): radar signs in, enrols, answers the GaAs request; A and B
       each hold one ciphertext (2026-12-08)
-- [ ] Synthetic owner generator; `pnpm e2e:stack` on Compose; CI job
+- [x] Synthetic owner generator (`pnpm owners:synthetic`): signs in as the synthetic
+      companies (password grant on a demo-only client), enrols with codes from B's CLI and
+      answers through the owner client's own modules, made-up values flagged synthetic.
+      `pnpm e2e:stack` on Compose with `compose.e2e.yaml` (30-second minimum lead, 2-second
+      polling, B's limit raised): analyst asks twice, the Electron app answers both as
+      radar, the generator answers one as the two other companies; after the deadline one
+      total is released (3 answers, the exact sum) and one suppressed (1 answer < k = 3);
+      1.5 minutes; CI job (2026-12-08)
 
 ## Phase 7 - Deployment (Kubernetes, Terraform, CD)
 

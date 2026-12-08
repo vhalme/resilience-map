@@ -1,0 +1,14 @@
+# Overrides for the full-stack test only (`pnpm e2e:stack`, ADR 0022 decision 5): a request
+# can close a minute after it opens, aggregators poll every 2 seconds, and B allows enough
+# enrolments for repeated runs from one address. Never used for a demo or a deployment.
+services:
+  api:
+    environment:
+      REQUEST_MIN_LEAD_SECONDS: '30'
+  aggregator-a:
+    environment:
+      POLL_MS: '2000'
+  aggregator-b:
+    environment:
+      POLL_MS: '2000'
+      ENROLMENT_RATE_MAX: '1000'

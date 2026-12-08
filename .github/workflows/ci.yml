@@ -99,3 +99,22 @@ jobs:
       # ADR 0020 decision 2: each database reachable only from its own service, by name or IP
       - name: Network isolation
         run: scripts/check-isolation.sh
+
+  e2e-stack:
+    name: Full loop on the stack (ADR 0022)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Throwaway keys for this run only: local-development values plus fresh protocol keys
+      - run: cp .env.example .env && pnpm keys:dev
+      - run: node "$(pnpm --filter @resmap/owner-client exec node -p "require('path').dirname(require.resolve('electron/package.json'))")/install.js"
+      - run: pnpm --filter @resmap/owner-client exec playwright install --with-deps chromium
+      - run: xvfb-run --auto-servernum pnpm e2e:stack
+      - if: failure()
+        run: docker compose logs --no-color api aggregator-a aggregator-b | tail -200
