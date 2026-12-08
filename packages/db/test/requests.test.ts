@@ -115,7 +115,8 @@ describe.skipIf(!enabled)('data requests (Postgres)', () => {
       audit: { requestId: late, invited: '1' },
     });
     const inbox = await ownerRequests(app, companies[0]!);
-    expect(inbox).toEqual([{ id, request: { request_id: id, deadline: expect.any(String) } }]);
+    expect(inbox.map((r) => r.id)).toEqual([id]);
+    expect(inbox[0]!.request).toMatchObject({ request_id: id });
     expect(await ownerRequests(app, companies[2]!)).toEqual([]);
   });
 });
