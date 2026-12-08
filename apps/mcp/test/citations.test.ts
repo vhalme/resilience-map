@@ -97,6 +97,22 @@ describe('the citation check', () => {
     ).toEqual([1048, 54.9]);
   });
 
+  it('reads the numbers of a Markdown ordered list as structure, not data', () => {
+    expect(numbersIn('1. Plant A: 13 weeks [1]\n2) Plant B\n  3. x').map((n) => n.value)).toEqual([
+      13,
+    ]);
+  });
+
+  it('accepts a number the API sends as a decimal string', () => {
+    // Seen in the live eval: a request's aggregate count is "3"
+    const out = new Map<string, unknown>([['toolu_req', { aggregate: { count: '3' } }]]);
+    const a = {
+      text: '3 [1] organisations answered.',
+      claims: [{ id: 1, tool_call_id: 'toolu_req', path: 'aggregate.count' }],
+    };
+    expect(checkCitations(a, out, 'How many answered?')).toEqual([]);
+  });
+
   it('finds a marker standing where its number should be', () => {
     // Seen in the first live run: "a central shortfall of [22] kg/week"
     const f = check({

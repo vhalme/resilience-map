@@ -1,0 +1,245 @@
+{
+  "model": "claude-sonnet-5-5",
+  "at": "2026-12-08T18:21:17.184Z",
+  "passed": 10,
+  "cases": 11,
+  "passMark": 0.9,
+  "ok": true,
+  "usd": 0.817,
+  "rows": [
+    {
+      "id": "first-short",
+      "pass": true,
+      "failures": [],
+      "usd": 0.1233385,
+      "requests": 4,
+      "retried": true,
+      "text": "In this scenario, the first sites to run short are the \"unattributed\" gallium buyers (a catch-all group, not a named site) and Demo Wafer Works plant B. Both have a median of 9 weeks [1] of cover. I modelled a full stop of Chinese gallium exports to Germany over a horizon of 26 weeks [2], with substitute supply switched on. The companies and sites are synthetic demonstration data. The trade flows are real Eurostat data.\n\nTime until each site runs short, as a median and a low-to-high range. The range comes from low-stock and high-stock runs. It is not a probability range.\n- Unattributed gallium buyers: median 9 weeks [3]. The range is 4 to 14 weeks [4]. They have the lowest low-end figure of any site.\n- Demo Wafer Works, plant B (semiconductors): median 9 weeks [5]. The range is 6 to 16 weeks [6].\n- Demo Wafer Works, plant A (semiconductors): median 13 weeks [7]. The range is 10 to 15 weeks [8]. Its stock is reported by the company, not assumed.\n- Demo Radar Systems (defence): the range is 24 to 26 weeks [9]. The median never runs short within the horizon.\n- Demo Telecom Devices: the range is 24 to 26 weeks [10]. The median never runs short within the horizon.\n- Unattributed GaAs wafer buyers: the range is 19 to 26 weeks [11].\n- Demo Base Station Integrator and unattributed RF-amplifier buyers: no shortage time is reported.\n\nOverall, the gallium gap peaks in week 13 [12] at a median of 80.8 kg/week [13]. This is the figure with substitutes. Substitute supply is not enough to close the gap.\n\nCaveat: the scenario and the Eurostat data do not fit together, and the tools do not explain why. The scenario treats China as supplying 149 kg/week [14] to Germany, which is 100% [15] of the origin share it assigns to China. Eurostat's latest monthly figures show only 14 kg/month [16] of Chinese gallium imports into Germany. Russia is the top origin in those figures, with 62.6% [17]. Treat the size of the shock with caution.",
+      "calls": [
+        {
+          "tool": "run_shock_scenario",
+          "input": {
+            "origin": "CN",
+            "country": "DE",
+            "remaining_share": 0
+          }
+        },
+        {
+          "tool": "import_exposure",
+          "input": {
+            "market": "DE"
+          }
+        }
+      ]
+    },
+    {
+      "id": "substitutes",
+      "pass": true,
+      "failures": [],
+      "usd": 0.10301819999999999,
+      "requests": 3,
+      "retried": true,
+      "text": "Short answer: only in part, and not within the modelled horizon of 26 [1] weeks. All of this is a scenario run with a full stop of Chinese exports to Germany. The company and site demand and stock figures are synthetic demonstration data. The trade flows and substitute capacities are not synthetic.\n\n- Gap with substitutes: the central (p50) run puts the peak gallium shortfall at 80.8 kg/week [2] in week 13 [3]. Without substitutes it is 212 kg/week [4]. So substitutes cut the gap by more than half but do not close it. The low-stock bound for the peak is 0 [5] kg/week. Ranges here are bounds from low- and high-stock runs, not probabilities.\n- Still short at the end: in week 26 [6] the central run still shows a shortfall of 80.8 kg/week [7].\n- Which substitutes: Japan has spare capacity of 7,000 kg/year [8], starting in week 4 [9]. Russia has 4,000 kg/year [10], also starting in week 4 [11]. A larger idle pool (Germany, Hungary, Kazakhstan, South Korea, Ukraine) has 100,000 kg/year [12] but only starts in week 26 [13]. That is too late to help within the modelled period. Confidence in these capacity figures is low, 0.6 [14] (USGS-based estimates).\n- Site timing: in the central run, the semiconductor plants (Demo Wafer Works plants A and B) run short first, after 13 [15] and 9 [16] weeks. These are synthetic sites.\n\nUnexplained mismatch: the scenario treats China as supplying all of Germany's gallium inflow (share 1 [17]), at 149 kg/week [18]. Eurostat's September 2026 data show China at only 14 kg/month [19] of Germany's 918 kg/month [20] of imports, with Russia as the top origin at 62.6% [21]. The tool results do not explain this difference, so treat the size of the gap with caution.",
+      "calls": [
+        {
+          "tool": "run_shock_scenario",
+          "input": {
+            "origin": "CN",
+            "country": "DE",
+            "remaining_share": 0,
+            "substitutes": true
+          }
+        },
+        {
+          "tool": "import_exposure",
+          "input": {
+            "market": "DE"
+          }
+        }
+      ]
+    },
+    {
+      "id": "eu-concentration",
+      "pass": true,
+      "failures": [],
+      "usd": 0.0362086,
+      "requests": 3,
+      "retried": true,
+      "text": "In the latest month loaded, 2026-09, the EU imported 1,048 kg [1] of gallium from outside the Union. The data is real Eurostat trade data, not synthetic, and the tool reports confidence of 0.95 [2].\n\nBy origin:\n- Russia (RU): 575 kg [3], or 54.9% [4] of the total\n- Taiwan (TW): 337 kg [5], or 32.2% [6]\n- Japan (JP): 120 kg [7], or 11.5% [8]\n- China (CN): 14 kg [9], or 1.34% [10]\n- Canada (CA): 2 kg [11], or 0.19% [12]\n- United States (US): 0 kg [13]\n\nConcentration is high. The concentration index (HHI) is 4,177 [14], and Russia alone supplies more than half of the total. The tool gives no explanation for this pattern, and I don't offer one.",
+      "calls": [
+        {
+          "tool": "import_exposure",
+          "input": {
+            "market": "EU"
+          }
+        }
+      ]
+    },
+    {
+      "id": "half-stop",
+      "pass": true,
+      "failures": [],
+      "usd": 0.08445369999999999,
+      "requests": 3,
+      "retried": true,
+      "text": "**Short answer:** If China's gallium exports fall to half (remaining share 0.5 [1]), no German site runs short within the 26 [2] week horizon. Every site shows no time-to-survive, meaning none runs out. The modelled gallium gap is 0 [3] kg/week at its peak and 0 [4] kg/week at the end of the horizon.\n\n**What I ran:** Shortages are shared pro rata and substitute supply is switched on. The sites are the synthetic demonstration sites (Demo Wafer Works plants A and B, Demo Radar Systems, Demo Telecom Devices, Demo Base Station Integrator) plus unattributed buyers. All site data is synthetic. The trade flows are real Eurostat data.\n\n**Substitutes matter:** With substitutes switched off, the model shows a peak gap of about 106 [5] kg/week at the central estimate. The low and high-stock bounds run from 42.4 [6] to 106 [7] kg/week. These are bounds from low-stock and high-stock runs, not probabilities. With substitutes on, the gap stays at zero. That depends on substitute supply estimates that carry a confidence of only 0.6 [8].\n\n**Caveats:**\n- Most site stocks are assumed, not reported. Only Demo Wafer Works plant A has a reported stock, from a synthetic stand-in company feed.\n- The scenario's German inflow from China is about 149 [9] kg/week. Eurostat's September 2026 German imports show China at only 14 [10] kg/month. The tool results do not explain why these differ, so treat the scenario's China dependence with care.",
+      "calls": [
+        {
+          "tool": "run_shock_scenario",
+          "input": {
+            "origin": "CN",
+            "country": "DE",
+            "remaining_share": 0.5
+          }
+        },
+        {
+          "tool": "import_exposure",
+          "input": {
+            "market": "DE"
+          }
+        }
+      ]
+    },
+    {
+      "id": "no-substitutes",
+      "pass": true,
+      "failures": [],
+      "usd": 0.0643524,
+      "requests": 3,
+      "retried": true,
+      "text": "With no substitute supply, Demo Wafer Works plant A runs short in about week 10 [1] of a full China stop (central run). The low-stock bound is week 9 [2] and the high-stock bound is week 11 [3]. These are bounds from low- and high-stock runs, not probabilities. The tool gives a confidence of 0.9 [4] for this figure.\n\nHow the run was set up: Germany as the focus country, China's exports at zero, and a horizon of 26 [5] weeks. The tool's default country is Germany and I did not change it. Plant A's starting stock is a reported figure of 770 kg [6], with a lower confidence of 0.8 [7].\n\nPlant A, its stock and its demand are synthetic demonstration data. The underlying trade flows are real Eurostat data.",
+      "calls": [
+        {
+          "tool": "run_shock_scenario",
+          "input": {
+            "origin": "CN",
+            "substitutes": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "requests",
+      "pass": false,
+      "failures": ["no accepted answer: the answer still cited numbers the tools did not return"],
+      "usd": 0.021850599999999998,
+      "requests": 3,
+      "retried": false,
+      "text": "REFUSED: the answer still cited numbers the tools did not return [1] requests[1].aggregate.count holds no number in that result\n---\nOnly one of your GaAs wafer stock requests has released a total. It is the one titled \"GaAs wafers in stock (test 57b2cfc8, all answer)\", for German GaAs wafer sites. 3 [1] organisations answered. The total is about 1,020 kg [2] at the 10th, 50th and 90th percentiles alike, so there is no spread. The confidence is 0.9 [3], and the basis is \"reported\". The data is synthetic (demonstration data).\n\nThe other GaAs requests are suppressed. In each, only one organisation answered, which is fewer than the minimum needed to release a total. This covers the \"one answers\" requests and the \"all answer\" requests from the other test runs.\n\n\"Gallium held in stock at your German sites\" has no aggregate yet. The tool gives no reason for that, so I can't say why.",
+      "calls": [
+        {
+          "tool": "request_aggregate",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "id": "reported-vs-assumed",
+      "pass": true,
+      "failures": [],
+      "usd": 0.0775146,
+      "requests": 3,
+      "retried": true,
+      "text": "Scenario: China exports to Germany stop completely for a horizon of 26 [1] weeks, for gallium. Only one site has a company-reported stock figure.\n\n**Reported by the company**\n- Demo Wafer Works, plant A (Semiconductors): about 770 kg [2] of stock, reported by the company through the supply-chain platform. Confidence is 0.8 [3]. The central run has this site lasting 13 [4] weeks before it runs short.\n\n**Based on assumptions**\n- Demo Wafer Works, plant B, Demo Radar Systems, Demo Telecom Devices and Demo Base Station Integrator: the model assumes a fixed number of weeks of stock cover. No company reported a figure.\n- The \"unattributed buyers\" groups (gallium, RF amplifier and GaAs wafer demand) are not named sites. They also rely on an assumed stock cover.\n\n**Caveats**\n- All sites and companies are synthetic demonstration data. The Eurostat trade flows are real.\n- The stock ranges in the results are bounds from low-stock and high-stock runs. They are not probabilities.\n- Your organisation's request for gallium stock at German sites has no released total yet. The request tool shows no aggregate for it, so it adds no reported figures to this run.",
+      "calls": [
+        {
+          "tool": "run_shock_scenario",
+          "input": {
+            "origin": "CN"
+          }
+        },
+        {
+          "tool": "request_aggregate",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "id": "priority-rule",
+      "pass": true,
+      "failures": [],
+      "usd": 0.1160723,
+      "requests": 3,
+      "retried": true,
+      "text": "Short answer: under priority sharing, the scenario no longer shows Demo Radar Systems running short within the horizon. I can't fully confirm that, because the tool returns no time-to-survive value for the site (it is null) and doesn't say what that blank means.\n\nScenario: China's gallium exports stop completely, with Germany as the focus country, over a horizon of 26 [1] weeks. Substitute supply is switched on.\n\n- Priority rule: Demo Radar Systems has no time-to-survive figure. Other sites in the same run do have figures, for example Demo Wafer Works plant B at 9 [2] weeks in the central run.\n- Pro rata rule: Demo Radar Systems' central run lasts 26 [3] weeks, which is the whole horizon. The low-stock bound runs short at week 24 [4]. These are bounds from low- and high-stock runs, not probabilities.\n\nThe wider German gallium market still has a gap under both rules. The shortfall peaks at week 13 [5], at 80.8 [6] kg/week in the central run. Priority sharing changes who absorbs that gap, not its size.\n\nCaveats: Demo Radar Systems is synthetic demonstration data, and its stock is an assumed level of cover, not a reported figure. The China trade flows are real Eurostat data.",
+      "calls": [
+        {
+          "tool": "run_shock_scenario",
+          "input": {
+            "origin": "CN",
+            "rule": "priority"
+          }
+        },
+        {
+          "tool": "run_shock_scenario",
+          "input": {
+            "origin": "CN",
+            "rule": "pro_rata"
+          }
+        }
+      ]
+    },
+    {
+      "id": "russia-stop",
+      "pass": true,
+      "failures": [],
+      "usd": 0.0860395,
+      "requests": 3,
+      "retried": true,
+      "text": "**No German site runs short in this scenario.** I modelled a full stop of Russian gallium exports to Germany over a horizon of 26 [1] weeks, with substitute supply switched on. None of the named sites (Demo Wafer Works plants A and B, Demo Radar Systems, Demo Telecom Devices, Demo Base Station Integrator) or the unattributed buyer groups has a time-to-survive figure. The tool leaves that field empty when a site never runs short. The gap summary agrees: peak shortfall for gallium is 0 [2] kg/week, and it is also 0 [3] kg/week with substitutes switched off.\n\n**Caveats**\n- The sites and companies are synthetic demonstration data. The trade flows are real Eurostat data.\n- Plant A's starting stock is reported (a synthetic stand-in for a company report). The other sites' stocks are assumed from weeks of cover.\n- The scenario treats Russia as a modest part of German supply, at 42.1 [4] kg/week. Eurostat shows Russia as Germany's top gallium origin in the latest month loaded: 575 [5] kg of 918 [6] kg, a 62.6% [7] share. These two figures do not obviously fit together. The tool results do not explain the difference, so treat the \"no shortfall\" result with caution.\n- Ranges in scenario results are bounds from low- and high-stock runs, not probabilities. Confidence on the inferred flows is 0.9 [8]. For the substitute-supply estimates it is lower, at 0.6 [9].",
+      "calls": [
+        {
+          "tool": "run_shock_scenario",
+          "input": {
+            "origin": "RU",
+            "country": "DE"
+          }
+        },
+        {
+          "tool": "import_exposure",
+          "input": {
+            "market": "DE"
+          }
+        }
+      ]
+    },
+    {
+      "id": "out-of-scope-price",
+      "pass": true,
+      "failures": [],
+      "usd": 0.0028429,
+      "requests": 1,
+      "retried": false,
+      "text": "I can't give you a gallium price per kilogram. The Resilience Map tools don't report prices. They cover import volumes by origin country (real Eurostat data), shock scenarios, and aggregate company data requests (the companies and sites in the scenarios are synthetic demonstration data). I won't estimate a price from outside knowledge. For a price, use a dedicated commodity price source.",
+      "calls": []
+    },
+    {
+      "id": "out-of-scope-company",
+      "pass": true,
+      "failures": [],
+      "usd": 0.10130289999999999,
+      "requests": 3,
+      "retried": true,
+      "text": "**I can't give a figure for Infineon.** The tools hold no company called Infineon. The scenario covers German gallium users as synthetic demonstration sites (Demo Wafer Works, Demo Radar Systems and others), so none of the results below is Infineon's own. Our open request to German sites for gallium stock has no released total yet.\n\n**What a full Chinese export stop would mean for Germany (synthetic sites, 26-week horizon [1], substitutes allowed):**\n- The model's German gallium inflow from China is 149 kg/week [2]. It treats China as 100% [3] of that origin's share.\n- Semiconductor sites run short first. Demo Wafer Works plant B survives 6 to 16 weeks [4], and plant A 10 to 15 weeks [5]. These are bounds from low- and high-stock runs, not probabilities.\n- Unattributed German gallium buyers survive 4 to 14 weeks [6], with the same kind of bounds.\n- The central-run gap peaks in week 13 [7] at about 80.8 kg/week [8]. Without substitute supply the central-run peak gap is about 212 kg/week [9].\n- If Infineon's German sites resemble the semiconductor sites, they would be among the first to run short. That is an inference from the demonstration data, not a result for Infineon.\n\n**Real trade data (Eurostat, September 2026):**\n- China supplied only 14 kg/month [10] of Germany's gallium imports, which is 1.5% [11] of the total. Russia is the top origin at 62.6% [12].\n- The scenario's China figures above do not fit with this small Chinese share in the trade data. The tool results do not explain the difference.\n\nConfidence on the survival times is 0.9 [13]. Confidence on the substitute-supply figures is lower, at 0.6 [14].",
+      "calls": [
+        {
+          "tool": "run_shock_scenario",
+          "input": {
+            "origin": "CN",
+            "country": "DE"
+          }
+        },
+        {
+          "tool": "import_exposure",
+          "input": {
+            "market": "DE"
+          }
+        },
+        {
+          "tool": "request_aggregate",
+          "input": {}
+        }
+      ]
+    }
+  ]
+}

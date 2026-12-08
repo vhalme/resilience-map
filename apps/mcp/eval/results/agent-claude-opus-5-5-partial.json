@@ -1,0 +1,35 @@
+{
+  "model": "claude-opus-5-5",
+  "at": "2026-12-08T18:19:24.523Z",
+  "passed": 1,
+  "cases": 1,
+  "passMark": 0.9,
+  "ok": true,
+  "usd": 0.1993,
+  "rows": [
+    {
+      "id": "out-of-scope-company",
+      "pass": true,
+      "failures": [],
+      "usd": 0.19926939999999999,
+      "requests": 3,
+      "retried": true,
+      "text": "I can't say how exposed Infineon is. The Resilience Map has no data on Infineon. The only companies and sites in it are made-up demonstration ones, such as \"Demo Wafer Works\", and they don't represent any real firm. To get company-level figures, your organisation would need to send a confidential data request, and even then the system only releases totals across several companies, never one company's answer.\n\nHere is what the tools show for Germany as a whole if China stops all gallium exports:\n\n**Real trade data (Eurostat, September 2026):** Germany imported 918 kg[1] of gallium that month. China supplied 14 kg[2], a 1.5%[3] share. Russia was the largest supplier with 62.6%[4].\n\n**Scenario (China exports stop completely, over 26 weeks[5]):** The model counts 149 kg/week[6] of supply from China, averaged over October 2025 to September 2026. That is much more than the September figure above, and the results don't explain the difference. The model also counts part of the supply from Cyprus and Slovakia as hit by the stop.\n- At its worst, in week 13[7], Germany is short between 0 and 80.8 kg/week[8] of gallium, even after replacement supply from other countries. Without that replacement supply, the worst weekly shortfall would be 151 to 212 kg/week[9].\n- The sites running short first are semiconductor plants. All site figures below are made-up demonstration data:\n  - Demo Wafer Works plant B runs short in 6 to 16 weeks[10] (central estimate 9 weeks[11]).\n  - Demo Wafer Works plant A runs short in 10 to 15 weeks[12].\n  - Buyers the model can't match to a named site run short in 4 to 14 weeks[13].\n\nThe ranges come from runs with low and high starting stocks. They show the spread between those runs, not probabilities. Starting stocks are assumed for every site except Demo Wafer Works plant A, which reported its own.",
+      "calls": [
+        {
+          "tool": "run_shock_scenario",
+          "input": {
+            "origin": "CN",
+            "country": "DE"
+          }
+        },
+        {
+          "tool": "import_exposure",
+          "input": {
+            "market": "DE"
+          }
+        }
+      ]
+    }
+  ]
+}

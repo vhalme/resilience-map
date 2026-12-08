@@ -271,8 +271,15 @@ main/nightly with cost recorded; Commission press releases as the news source.
       answer back once, then refuses. `pnpm --filter @resmap/mcp ask "..." [--record f]`.
       Per-PR replay of a recorded live run plus a scripted model for retry and refusal
       (2026-12-08)
-- [ ] Live agent eval: 10+ questions with expected tools and facts, cost per run recorded,
-      CI on main/nightly (budget so far: $5)
+- [x] Live agent eval (`pnpm --filter @resmap/mcp eval`): 11 questions, graded by code
+      (expected tool calls with defaults applied, facts in the text, forbidden claims such
+      as an invented cause or a price, figures rounded, the citation check). Pass mark 90%.
+      2026-12-08 on Sonnet 5.5: 10/11, $0.82 a run; the failure was a checker defect (counts
+      sent as strings), fixed with a test after the run. Opus 5.5 on a question Sonnet
+      failed: passed, at twice the cost. Results in `apps/mcp/eval/results/`. Total eval
+      spend so far about $3.90 of $5.
+- [ ] Agent eval in CI (main/nightly): needs a decision on stable facts first: the CI stack
+      has no Eurostat data, and the scenario baseline moves with each new Comext month
 - [ ] C6 alerts: news extraction (event type, country, product) marked inferred; eval set
 
 ## Phase 9 - Polish

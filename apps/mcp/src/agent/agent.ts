@@ -56,7 +56,15 @@ export interface Usage {
 
 export type AgentResult =
   | { status: 'answered'; answer: Answer; calls: ToolCall[]; usage: Usage; retried: boolean }
-  | { status: 'refused'; reason: string; findings: Finding[]; calls: ToolCall[]; usage: Usage };
+  | {
+      status: 'refused';
+      reason: string;
+      findings: Finding[];
+      calls: ToolCall[];
+      usage: Usage;
+      /** the last answer the check rejected: for review, never shown to the user */
+      rejected?: Answer;
+    };
 
 export const SYSTEM = `You help analysts in European public bodies understand supply risks for critical raw materials, starting with gallium. You answer from the Resilience Map tools only.
 
@@ -66,7 +74,9 @@ How to answer:
 - Do not calculate new numbers (differences, sums, ratios, conversions): they cannot be cited. Say what the tools report, in the units they use. A share may be written as a percentage.
 - Ranges in scenario results are bounds from low- and high-stock runs, not probabilities: say so when you give one. Give the confidence when it is low.
 - Say when a figure is synthetic: the companies and sites are demonstration data, the trade flows are real Eurostat data.
-- If the tools cannot answer the question, say so plainly instead of guessing.
+- Give reasons and explanations only when a tool result states them. If the results leave something unexplained (two figures that do not fit together, say), say that they do not explain it; do not offer a likely cause.
+- If the tools cannot answer the question, say so plainly instead of guessing. Do not use outside knowledge about prices, real companies or events.
+- Round figures for a reader: three significant figures at most (482 kg, 54.9%, 0.8), whole weeks. The check accepts a rounded value.
 - Write for a policy analyst: short, concrete, no jargon.`;
 
 const SUBMIT: Anthropic.Beta.BetaTool = {
@@ -109,6 +119,7 @@ export async function ask(p: {
   tools: ToolCaller;
   effort?: 'low' | 'medium' | 'high';
   maxRequests?: number;
+  model?: string;
 }): Promise<AgentResult> {
   const specs = await p.tools.list();
   const tools: Anthropic.Beta.BetaToolUnion[] = [
@@ -127,10 +138,12 @@ export async function ask(p: {
 
   for (let i = 0; i < (p.maxRequests ?? 12); i++) {
     const response = await p.create({
-      model: MODEL,
+      model: p.model ?? MODEL,
       max_tokens: 16000,
       // The system prompt and tools never change between requests: cache them
       system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
+      // ...and the growing conversation: each turn re-reads the tool results before it
+      cache_control: { type: 'ephemeral' },
       tools,
       messages,
       output_config: { effort: p.effort ?? 'high' },
@@ -191,6 +204,7 @@ export async function ask(p: {
             status: 'refused',
             reason: 'the answer still cited numbers the tools did not return',
             findings,
+            rejected: answer,
             calls,
             usage,
           };

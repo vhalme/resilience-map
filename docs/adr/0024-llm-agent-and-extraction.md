@@ -57,6 +57,10 @@ a number is the failure that matters most.
    Each extraction is stored as an observation with basis `inferred` and a confidence
    score; the item it came from is its source.
 
+   *First live result (2026-12-08):* Sonnet 5.5 passed 10 of 11 questions at $0.82 a run;
+   every failure on the way was a citation slip that the check caught or a defect in the
+   checker or grader, never a wrong figure shown to the user.
+
 ## Consequences
 - The agent can only say what the tools returned, and the check is code, not a prompt.
 - The MCP server is useful on its own: any MCP client gets audited, provenance-carrying
