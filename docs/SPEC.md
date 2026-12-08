@@ -35,17 +35,18 @@ The scenario the PoC must run end to end:
 6. **Aggregate-only for confidential owner data.** No single owner's confidential answer is
    ever returned by the API or stored outside the aggregators (C4).
 7. **Reproducible scenarios.** A scenario run stores its data snapshot (an as-of date and
-   rule versions), forecast run, engine version and assumptions, so it can be computed again
+   rule versions), baseline months, engine version and assumptions, so it can be computed again
    with the same result.
 8. **History is kept.** Because observations keep their received date, the data as known on
-   any past date can be rebuilt: briefings can be reproduced, and forecasts are tested only
-   on what was known at the time.
+   any past date can be rebuilt: briefings can be reproduced, and any later forecast can be
+   tested only on what was known at the time.
 9. **Every query audited.** Who asked what, when, under which data snapshot, and which owner
    requests contributed.
 
 ## 3. Capabilities
 
-C9 (evidence and derived values) and C10 (forecasting) are the foundation the others run on.
+C9 (evidence and derived values) is the foundation the others run on. Forecasting (once
+C10) is out of scope (ADR 0010).
 
 ### C1. Exposure: "who depends on it, through how many steps?"
 
@@ -109,7 +110,7 @@ Acceptance:
 
 Input: a shock (trade edges from an origin market set to zero, or reduced by x%, from week
 0, for a duration), plus assumptions: the sharing rule, stock per site (synthetic), and the
-forecast run used as the no-shock baseline.
+no-shock baseline: the mean of the last 12 covered months (ADR 0010).
 
 Model, week by week over a horizon (default 26 weeks):
 - Each market's supply = its inflows that week. When supply is below draws, the **sharing
@@ -148,7 +149,7 @@ Acceptance:
   - pro rata gives every buyer of a market the same relative loss;
   - priority serves priority sectors in full before others get anything;
   - gallium content is conserved across steps (inputs = outputs + shortfalls).
-- [ ] A run is saved with snapshot, forecast run, engine version and assumptions; reopening
+- [ ] A run is saved with snapshot, baseline months, engine version and assumptions; reopening
       it recomputes identical results (test).
 - [ ] The timeline marks which values are assumptions.
 
@@ -537,35 +538,10 @@ Acceptance:
       (test).
 - [ ] Every derived value lists the observations and rule version it came from.
 
-### C10. Forecasting
+### C10. Forecasting: out of scope (ADR 0010)
 
-The no-shock baseline that C2 runs against, and the source of the widening band.
-
-- A forecast is stored as its own data (§4.7): series, **origin** (the vintage date it was
-  made from), target month, P10 / P50 / P90, model and version. Never overwritten.
-- Models run in Python (ingest service, ADR 0006) behind one interface. **Baseline v1:**
-  mean of the last *n* measured months; range from their spread, widened with distance;
-  confidence discounted per month ahead. All parameters versioned.
-- **Benchmark:** seasonal naive. A model is promoted only if it beats both the current model
-  and the benchmark in the backtest.
-- **Backtest:** rolling origin over the history, each forecast made only from the vintages
-  known at its origin. Scores: MASE, pinball loss, coverage of P10-P90.
-- **Vintage availability:** Eurostat's bulk files hold only the latest vintage (the whole
-  archive is regenerated monthly), so past revisions can't be recovered from them. History
-  loaded once is a single vintage; true vintages accumulate from the first monthly run.
-  Until then, backtests use the single vintage and say so (no revision effects measured).
-- **Known data issues, handled explicitly:** short and lumpy series (intermittent demand);
-  a structural break when China introduced export licensing for gallium (August 2023), set
-  as a model parameter, not left to the window.
-
-Acceptance:
-- [ ] The backtest never uses an observation received after the forecast origin (leakage
-      test).
-- [ ] Forecast runs are append-only; a new run never changes an old one (test).
-- [ ] The backtest runs in CI on a fixture series; a model that loses to the benchmark is
-      not promoted (test).
-- [ ] Baseline v1 reproduces its worked example (two months of 17 and 14 give 13 / 15.5 /
-      18 one month ahead).
+The scenario's no-shock baseline is the mean of the last 12 covered months, stated with
+every run. No forecasting model, benchmark or backtest in the PoC.
 
 ### Front-end quality (applies to web and owner client)
 
@@ -707,20 +683,13 @@ market_balance(snapshot_id, market_id, month,
 
 ### 4.7 Forecasts
 
-```
-forecast_run(id, model, model_version, origin, snapshot_id, created_at)
-    -- origin: the vintage date the forecast was made from; never overwritten
-forecast_value(run_id, subject_kind, subject_id, field, target_month, p10, p50, p90)
-backtest_result(model, model_version, field, origin, horizon_months,
-                mase, pinball_loss, coverage_80, benchmark, beats_benchmark)
-    -- rolling-origin evaluation on vintages (no look-ahead); benchmark: seasonal naive
-```
+None in the PoC (ADR 0010).
 
 ### 4.8 Scenarios
 
 ```
 scenario(id, tenant, user_id, name, created_at)
-scenario_run(id, scenario_id, snapshot_id, forecast_run_id, engine_version,
+scenario_run(id, scenario_id, snapshot_id, baseline_months, engine_version,
              assumptions_json, created_at)
     -- assumptions: shock (edges set to zero, from week, duration), sharing rule
     -- (pro_rata | priority), substitutes on/off, allocation rule (existing customers
@@ -733,7 +702,7 @@ scenario_site_summary(run_id, site_id, time_to_survive, time_to_recover)
     -- weeks; null time_to_recover = not recovered within the horizon
 ```
 
-A run is reproducible: snapshot, forecast run, engine version and assumptions are enough to
+A run is reproducible: snapshot, baseline months, engine version and assumptions are enough to
 compute it again.
 
 ### 4.9 Owner requests, identity and audit
@@ -760,8 +729,8 @@ audit_log(id, tenant, user_id, action, params_json, at, prev_hash, hash)
 ## 5. Screens
 
 The design treats time like a weather forecast: one timeline drives every view, the past is
-drawn solid, the future as a band that widens with distance, and scenarios can be compared
-like weather models. The main view is not a map: a supply shock travels along supply links
+drawn solid, and a scenario's weeks ahead as a band (from the stock bounds; no forecast of
+normal supply, ADR 0010). Scenarios can be compared like weather models. The main view is not a map: a supply shock travels along supply links
 and material steps, not through space. Mockups: the "Resilience Map" design canvas
 (scenario screen and market panel).
 
@@ -828,8 +797,8 @@ timing, substitutes, with the range and source of every number, and the run's sn
 ## 6. Non-functional
 
 - Runs locally with `docker compose up` and one seed command.
-- Tests: domain unit tests, API tests, rule test cases, architecture checks, the forecast
-  backtest, LLM eval sets; all in CI (GitHub Actions) and in a local `pnpm check`.
+- Tests: domain unit tests, API tests, rule test cases, architecture checks, LLM eval
+  sets; all in CI (GitHub Actions) and in a local `pnpm check`.
 - Events through the Postgres outbox and the worker (ADR 0008); consumers idempotent.
 - Performance (PoC scale): a scenario run, including the low/high runs, completes in under
   2 seconds; changing the sharing rule or substitutes recomputes without a page reload.
@@ -854,6 +823,8 @@ timing, substitutes, with the range and source of every number, and the run's sn
 - Secure comparison (dominance rule) on shared data; TEE attestation.
 
 **Model** (each a stated extension, not an oversight)
+- **Forecasting** (ADR 0010): the no-shock baseline repeats the last 12 months; no
+  seasonality, trend or structural break, no backtest.
 - **Exports**: re-exports compete with domestic users in a shortage; not modelled.
 - **Trade within the EU** is not modelled as a whole; each country market stands alone.
 - **Site-to-site edges for engineered products**: every step routes through markets. In the

@@ -22,7 +22,8 @@ protocol and test vectors are fixed.
       test with axe
 - [x] Decide ADR 0004 (graph storage)
 - [ ] Accept ADRs 0005-0007 or revise; write ADRs 0010-0014 (time and forecasting, owner
-      data per field, substitution, interface, supply network)
+      data per field, substitution, interface, supply network). 0005 accepted, 0007
+      superseded by 0021; 0010 written 2026-12-08 (no forecasting in the PoC)
 
 ## Phase 1 - Real data, C1 exposure
 
