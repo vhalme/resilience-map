@@ -19,7 +19,8 @@ Last review: 2026-11-27 (official pages; quotes kept in the review notes below).
 | European Commission, *Study on the CRMs for the EU 2023* | EU supply shares | ec.europa.eu/docsroom/documents/54114 | Commission legal notice (CC BY 4.0 unless indicated) | partly checked |
 | NATO list of defence-critical raw materials | Context for the scenario | nato.int | Public statement; cite, don't redistribute | to check |
 | UN **Comtrade** | Alternative trade source | Free API, 500 calls/day | Restrictions on re-dissemination of raw data. **Prefer BACI** | avoid |
-| Official news / press releases (MOFCOM, Commission) | C6 alerts, event dating | Official sites / RSS | Check per site | to check |
+| European Commission press releases | C6 alerts: the live source and 6 eval items | ec.europa.eu/commission/presscorner | Commission legal notice (commission.europa.eu/legal-notice_en): "content owned by the EU on this website is licensed under" CC BY 4.0 "unless otherwise indicated", basis Decision 2011/833/EU; reuse needs credit and changes indicated; logos, names and third-party works excluded. **No documented feed** (RSS page 404, Press Corner has no documented API; not scraped): items are added as files by an operator. Attribution: "Source: European Commission, <title>, <date>, CC BY 4.0; extracted fields by Resilience Map" | checked 2026-12-08 |
+| MOFCOM and other non-EU official sites | C6, later | Official sites | Check per site | to check |
 | Corporate supply-chain platform, **synthetic stand-in** (`services/platform`, ADR 0021) | Site stock reported by its customers (SPEC C2a) | Our own Kotlin service, `GET /v1/inventory-readings`, bearer key; contract `protocol/platform-api/v1.yaml` | Not a public source and not real data: every reading is generated, flagged synthetic, about "Demo" companies only. In production, customers' data crosses only under their recorded consent (ADR 0021 decision 6) | synthetic |
 
 ## Product codes (checked 2026-11-27)

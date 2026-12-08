@@ -362,13 +362,76 @@ Acceptance:
 
 ### C6. Alerts (LLM extraction)
 
-A feed of public news items about gallium (official press releases or an open news source
-within its terms), matched to the watch-list (gallium and its downstream products). An LLM
-extracts event type, country, product and date. Each extraction is stored as an
-observation with basis `inferred`, a confidence score, and the source text reference;
-when the item gives no period, the article date stands in (with lower confidence). An alert
-can open a C2 scenario prefilled with the event. An evaluation set of hand-labelled items
-runs in CI with a pass threshold.
+*Draft 2026-12-08, for Vova's review (ADR 0024 decision 6).*
+
+Public news items about gallium are read by an LLM. It extracts the supply events they
+report, and code checks every extraction against the text before anything is stored. Each
+event becomes an **alert**. Only a figure the text itself states becomes an
+**observation**; an event with no stated figure stays an alert and never turns into a
+number in the model.
+
+- **Items.** One record per news item: title, text, URL, publication date, source, licence,
+  `synthetic`. **Live source:** European Commission press releases (CC BY 4.0, Decision
+  2011/833/EU; DATA-SOURCES.md). The Press Corner offers no documented feed (checked
+  2026-12-08), and we do not scrape it, so an operator adds items as files
+  (`resmap-ingest news <dir>`). A documented feed can replace that step later.
+- **Extraction.** Claude Sonnet 5.5 at effort `low`, with structured outputs (a fixed
+  schema). The output is `relevant` (is the item about the supply of gallium or a
+  watch-list product?) and `events[]`. Each event has:
+  - `type`: one of `export_restriction`, `export_restriction_lifted`,
+    `production_outage`, `capacity_change`, `other`;
+  - `country`: ISO 3166 alpha-2, the country whose supply is affected;
+  - `product`: one of `gallium`, `gaas_wafer`, `rf_amplifier`;
+  - `effective_from`: a date, or null when the text gives none;
+  - `stated_share`: the share of supply still allowed, 0 to 1, only when the text states it
+    (a full ban is 0); null otherwise;
+  - `stated_capacity_t`: a capacity change in tonnes a year, only when stated;
+  - `quote`: the sentence that reports the event, copied verbatim.
+
+  The model reports no confidence; code sets it (below).
+- **Checks, by code, before storing.** A failing event is dropped and the reason logged:
+  - the quote appears verbatim in the item (whitespace normalised);
+  - every number in `stated_share` and `stated_capacity_t` appears in the quote, as written
+    or as a percentage;
+  - the country is a valid code; a stated date is in the text.
+- **Alert.** Each surviving event is stored in `alert`: the event, item, model, prompt
+  version and extraction time. Confidence is the source's trust (Commission press release
+  0.7, synthetic item 0.5) times 0.7 when the item gives no date and its publication date
+  stands in.
+- **Observations, stated figures only, basis `inferred`.** They go through
+  `append_observation()` with the item as source:
+  - an export restriction with a stated share (or a ban) becomes field
+    `export_allowed_share` on the origin market, for the period from `effective_from` or
+    the publication date;
+  - a stated capacity change becomes `capacity` on the origin market.
+- **Screen.** An Alerts list shows the event, country, product, date, quote, a link to the
+  item, the confidence and a *synthetic* badge. **Open as scenario** opens C2 prefilled:
+  the origin, and the remaining share (the stated share, or 0 for a ban; editable).
+
+**Evaluation set, run as a test:** 20 hand-labelled items.
+- 14 synthetic, flagged, modelled on real kinds of event:
+  - a licence regime, a full ban, a lifting, a plant outage, a capacity announcement;
+  - two events in one item;
+  - a negation ("has not restricted");
+  - an unrelated item that mentions gallium;
+  - no date given.
+- 6 real Commission press releases.
+
+Labels give `relevant` and the expected events (type, country, product, date, stated
+figures).
+- Per PR, free: recorded model outputs replayed through the checks and the mapping to
+  alerts and observations.
+- Live, on main or nightly: about $0.10 a run.
+
+Acceptance:
+- [ ] Relevance is right on at least 19 of 20 items.
+- [ ] Events (type, country, product) reach an F1 of at least 0.9 against the labels.
+- [ ] Stated figures and dates are exactly right wherever they are labelled.
+- [ ] Not one stored event fails the quote check: an event whose quote is not in the text
+      is dropped, never stored (test with an injected fabricated quote).
+- [ ] An event with no stated figure creates an alert and no observation (test).
+- [ ] Every alert and observation from a synthetic item is `synthetic` (test).
+- [ ] Open as scenario passes the origin and the remaining share to C2 (e2e test).
 
 ### C7. Analyst agent (LLM, via MCP)
 
