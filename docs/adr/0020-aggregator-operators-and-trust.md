@@ -23,9 +23,11 @@ the production answer is. Phase 5 builds the two aggregators on it.
    endpoint to us, for no gain at deadlines measured in days).
 
 2. **Each aggregator has its own Postgres, on its own network.** In Compose: one database
-   container per aggregator, each on a network that only that aggregator joins. The API has
-   no route to either database, and A and B cannot reach each other's. A test checks this
-   from inside the API container; in Kubernetes (Phase 7) the same split becomes
+   container per aggregator, each on a network that only that aggregator joins; the API's
+   own database likewise sits on a network only the API and its migrations join. The API
+   has no route to either aggregator database, and A and B cannot reach each other's or
+   the API's. `scripts/check-isolation.sh` checks this from inside each service's
+   containers, by name and by IP, in CI; in Kubernetes (Phase 7) the same split becomes
    NetworkPolicies. Shares are deleted once the result is signed.
    *Rejected:* memory only (a restart loses submissions); separate databases on the shared
    server (one superuser, backup and host could read all three).

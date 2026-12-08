@@ -86,3 +86,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker compose build
+      # ADR 0020 decision 2: each database reachable only from its own service, by name or IP
+      - name: Network isolation
+        run: scripts/check-isolation.sh

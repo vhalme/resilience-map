@@ -6,9 +6,12 @@ x-db-env: &db-env
   POSTGRES_DB: ${POSTGRES_DB:-resmap}
 
 services:
+  # The API's database, on a network only migrate and the API join (ADR 0020 decision 2):
+  # the aggregators reach the API over HTTP, never its database
   postgres:
     image: postgres:17
     environment: *db-env
+    networks: [api-data]
     ports:
       - '${POSTGRES_PORT:-5433}:5432'
     volumes:
@@ -50,6 +53,7 @@ services:
   # One-shot: schema migrations as owner, then the API's login role
   migrate:
     build: { context: ., target: migrate }
+    networks: [api-data]
     environment:
       DATABASE_URL_OWNER: postgres://${POSTGRES_USER:-resmap_owner}:${POSTGRES_PASSWORD:-resmap_owner_local}@postgres:5432/${POSTGRES_DB:-resmap}
       APP_DB_USER: ${APP_DB_USER:-resmap_api}
@@ -59,6 +63,7 @@ services:
 
   api:
     build: { context: ., target: api }
+    networks: [default, api-data]
     environment:
       DATABASE_URL: postgres://${APP_DB_USER:-resmap_api}:${APP_DB_PASSWORD:-resmap_api_local}@postgres:5432/${POSTGRES_DB:-resmap}
       PORT: '3000'
@@ -123,6 +128,8 @@ services:
     build: { context: ., target: aggregator }
     environment:
       AGGREGATOR_PARTY: A
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: aggregator-a
       AGGREGATOR_A_DATABASE_URL: postgres://${AGGREGATOR_A_DB_USER:-aggregator_a}:${AGGREGATOR_A_DB_PASSWORD:-aggregator_a_local}@aggregator-a-db:5432/aggregator_a
       HOST: 0.0.0.0
       PORT: '3201'
@@ -178,6 +185,8 @@ services:
     build: { context: ., target: aggregator }
     environment:
       AGGREGATOR_PARTY: B
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_SERVICE_NAME: aggregator-b
       AGGREGATOR_B_DATABASE_URL: postgres://${AGGREGATOR_B_DB_USER:-aggregator_b}:${AGGREGATOR_B_DB_PASSWORD:-aggregator_b_local}@aggregator-b-db:5432/aggregator_b
       HOST: 0.0.0.0
       PORT: '3202'
@@ -272,6 +281,7 @@ services:
 
 networks:
   default: {}
+  api-data: {}
   aggregator-a: {}
   aggregator-b: {}
 
