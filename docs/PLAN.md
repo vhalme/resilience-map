@@ -251,7 +251,7 @@ OpenTofu-compatible.
 
 ## Phase 8 - LLM: analyst agent and alerts
 
-Decisions: ADR 0024 (2026-12-08): Claude Opus 5.5 with the refusal fallback; MCP server
+Decisions: ADR 0024 (2026-12-08): Claude Sonnet 5.5 (revised from Opus 5.5) with the refusal fallback; MCP server
 over stdio with read-only tools under the analyst's token; the agent loop in our process
 (SDK tool runner); citations checked by code; evals deterministic per PR and live on
 main/nightly with cost recorded; Commission press releases as the news source.
@@ -265,7 +265,14 @@ main/nightly with cost recorded; Commission press releases as the news source.
       demo-only `eval-analysts` client for non-interactive evals. Tests through a real MCP
       client and server; live as Ana over stdio: EU exposure, the China-stop run, her
       requests (2026-12-08)
-- [ ] Analyst agent answering scenario questions with citations; eval set in CI
+- [x] Analyst agent (`apps/mcp/src/agent`): Claude Sonnet 5.5 over the MCP tools, answers
+      through `submit_answer` (text + claims); a citation check in code (every number cited,
+      each claim matching its tool result, no marker without a number) sends a failing
+      answer back once, then refuses. `pnpm --filter @resmap/mcp ask "..." [--record f]`.
+      Per-PR replay of a recorded live run plus a scripted model for retry and refusal
+      (2026-12-08)
+- [ ] Live agent eval: 10+ questions with expected tools and facts, cost per run recorded,
+      CI on main/nightly (budget so far: $5)
 - [ ] C6 alerts: news extraction (event type, country, product) marked inferred; eval set
 
 ## Phase 9 - Polish

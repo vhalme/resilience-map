@@ -1,0 +1,2802 @@
+{
+  "question": "If China stops gallium exports, which German sites run short first, and can substitute supply close the gap?",
+  "model": "claude-sonnet-5-5",
+  "tools": [
+    {
+      "name": "import_exposure",
+      "description": "A market's imports of a material in one month, by origin country, with the top origin's share and the concentration (HHI). Real Eurostat data. Market: an EU member state code (DE, FR, ...) or EU for imports into the Union from outside it.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "market": {
+            "default": "EU",
+            "type": "string",
+            "pattern": "^([A-Z]{2}|EU)$"
+          },
+          "material": {
+            "default": "gallium",
+            "type": "string",
+            "enum": ["gallium"]
+          },
+          "month": {
+            "description": "YYYY-MM. Default: the latest month loaded.",
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "as_of": {
+            "description": "Use the data as it was known at this moment (ISO 8601). Default: now.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "run_shock_scenario",
+      "description": "Simulates an origin country's exports stopping or shrinking, week by week: which sites in the focus country run short when, how big the gap is, and which substitute supply can close part of it. Stores the run for your organisation (audited) and returns its summary; the run_id reopens it with scenario_result.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "origin": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "The country whose exports stop or shrink, e.g. CN"
+          },
+          "remaining_share": {
+            "default": 0,
+            "description": "Share of its supply that still arrives: 0 = full stop",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "country": {
+            "default": "DE",
+            "description": "The focus country",
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "rule": {
+            "default": "pro_rata",
+            "description": "How a short market shares out: everyone loses alike, or priority sectors first",
+            "type": "string",
+            "enum": ["pro_rata", "priority"]
+          },
+          "horizon_weeks": {
+            "default": 26,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 104
+          },
+          "substitutes": {
+            "default": true,
+            "type": "boolean"
+          },
+          "as_of": {
+            "description": "Use the data as it was known at this moment (ISO 8601). Default: now.",
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": ["origin"],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "scenario_result",
+      "description": "Reopens a scenario run your organisation stored, by its run_id: the same summary as when it ran.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": ["run_id"],
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    },
+    {
+      "name": "request_aggregate",
+      "description": "Your organisation's confidential data requests to companies and their released totals: a total over at least k organisations, or why there is none (suppressed, inconsistent, not yet combined). Never an individual company's answer: those exist nowhere in this system.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "request_id": {
+            "description": "One request; default: all of yours",
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      }
+    }
+  ],
+  "responses": [
+    {
+      "model": "claude-sonnet-5-5",
+      "id": "msg_011ChphooMUZW8XoGVSYkpKE",
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+          "name": "run_shock_scenario",
+          "input": {
+            "origin": "CN",
+            "country": "DE",
+            "remaining_share": 0,
+            "substitutes": true
+          },
+          "caller": {
+            "type": "direct"
+          }
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_0116hkskALh5egwuNTyrcrLj",
+          "name": "import_exposure",
+          "input": {
+            "market": "DE"
+          },
+          "caller": {
+            "type": "direct"
+          }
+        }
+      ],
+      "container": null,
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+        "input_tokens": 106,
+        "cache_creation_input_tokens": 2927,
+        "cache_read_input_tokens": 0,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 2927,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "iterations": [
+          {
+            "input_tokens": 106,
+            "output_tokens": 172,
+            "cache_read_input_tokens": 0,
+            "cache_creation_input_tokens": 2927,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 2927,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          }
+        ],
+        "output_tokens": 172,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "diagnostics": null
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "id": "msg_011Chphp4MNKXc9JRmnrWADF",
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "CAQS1BIKEAgUGAI4AUIIdGhpbmtpbmcSDIip9tbGMk7jRKJskhoMSUdtIABPN08GMa1yIjD3hnBfa2MTTyy5ajvY1Bg+fPUSXFqfWo1NTlnUxcqvER9GMNHtH7xpynQqrGEuAzEq8REd7iIk6FARDK7qxPzPqPFjnfh13J/MQjE/24OthVLpIrtQoY6QrXb3dhTtEVpIchV9NaAcpubnWx0SnemUEAtfPKW/eBV9xiu4dfp1Baez/AXqZhjSi3IculoHYgZFJCbXoOamPJbhWm2K+qHGBAPy5nVsAeTORePmx6RDyfSouOZ4rIMxErgJwkOqyicxOoClPO7Aa4FHyIBG4HXhXLEm0f04jx4lk4UKMw+cp6lu8fa9CpdO+uHMLPB02nMVNBJ9IwR/BziJypmOYX4tMKPg9xxluFYr2h5LJy9c7m4KYekgxNUP1xH4WOwY0FQsydUIH5RPPdHP+dhiYMsX2nr0GjrDkarwVQy095sIHN2arKoy72dRM40RDakZEvlbivQBa42BKK0Um8cOfa8gc3MSO7gNpyAxPgYCCrzpuVH6bI4czKtP7e06ZLqBtVoa9Ns4INbgmhhDiZL4fXy4akGRvGNP14MxF2F6nR6wWFk/0hvGb8n9Wd82dp9jZKS+/HV+NhJ6Spc1Sk8URUnMfkq47IlKnccAmqMtdi1B4tXFJ173sI53b3xQeBTo3yUXSfkGVSkIMKklh3eqKorE/KeqLYyCA9IatQF3R16eks1MRkqp2Db73mveItTYV5FaURYJfIbWe1+ebB1BahxVKHOgvADqm9V7D5r3LQUeZGUADJaAeX3VR4eDjwE5mDCIPWAHwVYWmOBFX3HBz/xze9BQELftiER/bvrT0933lZkV//EL+XRNDeay6iSSmnkCALllVIbRUDlY4YEBvqvpHgwY8Y48gslbtb2OUrwpRZnug7JXEgJC1ag4T5YCPKybuwOefZSCtgRwc7RnahQrfO2u73wNR+VXNYmUrY8rT33VjOmG5J5HWtqlmhOCVaK8cQeMevZ1Auxtr8ihcksn9BLf6HrTN4+1xuq++5E1wcwA+3B6UYPjLw9Vq1/TMvknOlyBLI5GCUy9EgzYhLFhUgd+v8PZiFttulpZBpVwiqrMbuCOm4y+qsPIV9zCi/de4y+c4POd2xEEhhJf3stgFfIuwiL+zZxTibi15kLGDbfqY4YpxSOMmDr8QHbF9GUHOP8D1tBx7B4MCoxb0P4g/Fo7lPL+qU0KvLjdAb68SS3L+s1XOL97n2kuC92lipa9xILMAdAJenRyQmqzTqsL0fGBm6zcIpqe1rt2EoBpDCZVaU5MnN+R7/MS8ascA7zbsKNTkz9kOlD+x+Z9C00U6EeG3c+of5EdXRQcmkIZXDbkXQa/cIShXM+Nj2Z0xnTfYEu79pgOcRi6bFTSKN5hYoMrT696BoTuPK1AWEjcLl/OgtIA8VD/e6l963i1C0GSiFv8Dnguyc4DLL/EihTRaiamsYW3KO/H6g4/jN1Y+i3aZrpkyqaToMx2K4jNtxqJgLoYUyLyMUdMYXcNg8b8DZHAlCt9u7sNb47CVDAP0NF68abm4e9v2SR5Z5L5GxcimZGsC0pPdH7jWM4UhXoG5u2vHaOXAGJ833DeD5u+8j6svj0XHRQBpr47O9cT+tMyy1t6B5cOcjxFfW25LfJyfTM1TAfV8CiYOL/Ao045HVOUxRRht45iruMPESOyNrHKBc4LWxm0liy2m0i0cenA8dq72i2KxVFvW4SAgT5BCPQsbVLafZF8JZYo3pPJIRK2DGV7f42Wv5Vau3qORP6vHbvujBiVmGTKNH1yL9vsE+ewVDd/AmmKw1NkMAzWVM+p6kGIAib8dZgzH7et+jdIcvjVKIbHCRHndt8b7tKUNdqRAujGGHC3JbD97T3I1U2AHScGEgQTN4cwLtJUm/WmpJB8hVYFyX9AaCckFPz6GKe4LmwgWLQYKLCKhFmrKWK6trQPS7ZWOVhjhWKoUqbFzb0cFIXb6t3oZqT35mzro6ypArVqCO6RE7LuhPFAyyVu5MtX9ie8oJg9sN8NUpODBgM12PkmAWK+vT9BLu8D8HM5+fwu19zEArxOJdb12rmdvyZeL8no6n+T1jxEtWYkDBsrtzXVddsTz72o8SDRD5jJYSlXqwMwliY0J9ahrTqC2jQlIiDKjg7NyKkbOgeRmhJnyRYO04neZ4jLICs5WVNYrPJBm9OUaRbUtU904nJBBc8rkdky3CrsHdhELp2yO0/pLkletP7Iw1VYlpkhf/3nH0Y3qnY5+8n4tobqglA6bV7p8WEASLi4rK/em0jO7VlB/kcVgUKsZNwr//3WCNviJRcoYrUQ/xE/AB6D+E9JR6M8LYLhGSkpPTql8ubWX7LYQ1+TGrTszeBZCdBJxbE4qAPrtGm8S3HOtBIL/UlpiF6nrJg+wGbk7Qa94sii+q4B9+Exml/GK75AOyfBJlvyVkTyojMJMuvjGgzennA/AMpm37+iVKzMQv31md5hL3k6XRDmExteyUmCuu71EiFHXb3fY9tWDNU6IZXiLZdh4Mo9NJ1yj01/rMfL1RV8zug0TGtC8PCP5E6LfyIXjTfT4z0alCroereP0gsuWa7MJe9J81mVv2TK4tgTaVEY7oZg3pdqpheR8d5xSxIUwWsAVfiCyPqJKutW0lKIlkqbrVVAdKO96mlgoBCJt4tWWJfR0D96mCpei+aGa0/M21nyJc1kwDyPySnZ/C+VcDQaA1k6Nmuxbnr1XNEViqZAPk2rMX4x6yLdhpCcinpxh+XWsGXGBvKnCPmwLtFlAy9umz36S0Lg8s+a/lg+y7XUk1RWyFPD5KllhZmHMEDkPeL2ZCl3DS0V12nk+E9o3ToUHnRidb8SgYuJqQ4yjDHyTHXkigTAFBf1LNUFs69MskhmTp2s1hleW+4RWRqjUTr58uC/l3yhnOql2NnU8IOHVzHnGWlZ53aXP2+IbQ64yHsW++HvXjX8qhC68yrNBNriZlVR3aOVYhjUoe8OQGR93GjOzPSySoN4RczjAsf6A/TD6ANr5bSL5iCItUlE+DYBoJiuUUSVZ9t3DcbmorMrsprXVol5U0n8PhAYpFcGxQgQC+tDjVclYaruTQhE9UQKH3pyW+T+oRIPvgoGw9Y7E6gfvIBnGGPLXmFyEml48OprwZ4YAQ=="
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_01LfpUWisZLFArCH3Sn4S881",
+          "name": "submit_answer",
+          "input": {
+            "text": "**Short answer:** In this scenario, substitute supply narrows the gap but does not close it within the [1]-week horizon. Every site figure below is synthetic demonstration data. The trade flows are real Eurostat data.\n\n**Scenario:** China's gallium exports to Germany stop completely, with shortages shared pro rata. The model also cuts the flows it routes through Cyprus and Slovakia. Germany's own direct imports from China were small in September 2026: [2] kg/month, about [3] of the total. Russia was the top origin at about [4]. The scenario's China inflow is larger, at [5] kg/week, because it includes re-exports.\n\n**Which sites run short first** (weeks until stock runs out, central estimate, with the low–high range). These ranges are bounds from low-stock and high-stock runs, not probabilities.\n- Unattributed gallium buyers: [6] weeks (range [7]).\n- Demo Wafer Works, plant B (semiconductors): [8] weeks (range [9]).\n- Demo Wafer Works, plant A (semiconductors): [10] weeks (range [11]). Plant A is the only site with reported stock. The other sites use an assumed 3–4 weeks of cover, so their timings are less certain.\n- Demo Radar Systems (defence) and Demo Telecom Devices: central run [12] weeks, which is the whole horizon. The low-stock run shows [13] weeks.\n- Demo Base Station Integrator shows no shortfall within the horizon.\n\n**Can substitutes close the gap?** Only partly.\n- With substitutes, the peak shortfall is about [14] kg/week in the central run. It falls in week [15] and is still [16] kg/week at the end of the horizon.\n- Without substitutes, the central-run peak would be about [17] kg/week.\n- The low-stock bound for the peak shortfall with substitutes is 0. The central and high-stock runs both show a shortfall.\n- Japan and Russia can start in week [18], but their spare capacity is small. Other producers (DE, HU, KZ, KR, UA) have spare capacity but start only in week [19].\n- Confidence in the substitute estimates is low, at [20] on a 0–1 scale. They rest on USGS capacity minus production.",
+            "claims": [
+              {
+                "id": 1,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "assumptions.horizon_weeks"
+              },
+              {
+                "id": 2,
+                "tool_call_id": "toolu_0116hkskALh5egwuNTyrcrLj",
+                "path": "by_origin[2].value.p50"
+              },
+              {
+                "id": 3,
+                "tool_call_id": "toolu_0116hkskALh5egwuNTyrcrLj",
+                "path": "by_origin[2].share.p50"
+              },
+              {
+                "id": 4,
+                "tool_call_id": "toolu_0116hkskALh5egwuNTyrcrLj",
+                "path": "top.share.p50"
+              },
+              {
+                "id": 5,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "inflows[9].weekly.p50"
+              },
+              {
+                "id": 6,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "sites[5].time_to_survive.p50"
+              },
+              {
+                "id": 7,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "sites[5].time_to_survive.p10"
+              },
+              {
+                "id": 8,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "sites[0].time_to_survive.p50"
+              },
+              {
+                "id": 9,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "sites[0].time_to_survive.p10"
+              },
+              {
+                "id": 10,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "sites[1].time_to_survive.p50"
+              },
+              {
+                "id": 11,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "sites[1].time_to_survive.p10"
+              },
+              {
+                "id": 12,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "sites[2].time_to_survive.p50"
+              },
+              {
+                "id": 13,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "sites[2].time_to_survive.p10"
+              },
+              {
+                "id": 14,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "gaps[0].peak_short.p50"
+              },
+              {
+                "id": 15,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "gaps[0].peak_week"
+              },
+              {
+                "id": 16,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "gaps[0].short_at_horizon.p50"
+              },
+              {
+                "id": 17,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "gaps[0].peak_short_without_substitutes.p50"
+              },
+              {
+                "id": 18,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "substitutes[1].start_week"
+              },
+              {
+                "id": 19,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "substitutes[0].start_week"
+              },
+              {
+                "id": 20,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "substitutes[0].spare_yearly.confidence"
+              }
+            ]
+          },
+          "caller": {
+            "type": "direct"
+          }
+        }
+      ],
+      "container": null,
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+        "input_tokens": 18722,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 2927,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "iterations": [
+          {
+            "input_tokens": 18722,
+            "output_tokens": 2798,
+            "cache_read_input_tokens": 2927,
+            "cache_creation_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          }
+        ],
+        "output_tokens": 2798,
+        "output_tokens_details": {
+          "thinking_tokens": 807
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "diagnostics": null
+    },
+    {
+      "model": "claude-sonnet-5-5",
+      "id": "msg_011ChphqfrLMbKt4gJfdPq3H",
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "",
+          "signature": "CAQSuwkKEAgUGAI4AUIIdGhpbmtpbmcSDL33QRGale+7/WPeXRoMzjjeeIybd1w75ob4IjD1eM82DbW0U9YQ8/25yeFQrAkNwywdUy64PNLUagJWaNc64HmuE7o0yCfncArkkeQq2AjVT9LoNYyhmXkCDPoFZcGRpuMg/wvIi/qFATrjjbnbL91s/DttX7Aw3epJseSaODtYaZL3KB5nF7jEeCEsEOd4f3MtDv6D7Ml7gdO3vdeQo6NNQSS3rsDRUBuLrS5ApnrEoFabf8QzPnGZvFMHlUMn1eARjDt+Rw73ZCe2Zt2mgELetShtCfYNUGF4yCF5E3Vt/0evbVVsWKfIVYTvt8nhcdFwluKlKg1bMntY3587lauzvwXY8Oa36ho7T4xUpT8sAcAKabrqWSUQFZ7Z8HxqxMOaD6FEYr7FKZd+WEDx7L2gUes/qkosjN3D4oBfEMvkI64Jt3yo7TrHyYdVfcRG5cEE4pcc7Gn/zTpI+Nz0/cCBeS7YXK7zJZ7M+vGeV0PwHq5V/FIBv3M1Z0bDG7k/rGl4G8jJQT17ZTpoacbZPK+HzPQwr6tL3O9GWjq2taBGTkaxzqimMkCBqQEDGkEM+ZsZFVRXV2sczYhVPbfz6lSl9Yk4Pi780vozG4C93oH/2dG+2xq792eYTRkI+0et3Ajtl050jtNDx1JxGk7dQ5jIRYx9GR3p/olu4vZyKhhJi3K7CQMRLV/xnOl7Q39zQoolvGWZjggWzDJmT5n979I8S8atyInkKD93OLv3wW2g6d13QrxWBdTETq0Z3m9eGggWClaH7V90psiXSzYH4keBUYFTeMqKFF0Xc8A6qRxwQqouP6nYCZt99nPBzL7I8zhJlvBP4ScjDmnhUgYpo/lzc6GF/bFMYKsDNMzko1tZRNWo4K/KAQ0W62l/yHgJqnokrPCOgtcac+Z2veRaSwBz4KolHEfwa7NQaE/diqftXtMZwcdmP3eCP5Ot40EsbovXpJMenCopdkrNqt/ROm9MdmCfRakTtUAU0pZjhOLxld+cBgSE8QE0EFT1qtUZ+Pi26ulHHIM2vbs0HgOkAjKVlzDzmTdbs3Dl3BXJzDo+OJopP2c7mC1EYRzWbCA3Qhl5qX/kftwoSloZEwk3eOP9qIw3shc9DNhsIt4jagwSM7v1YPSi/0YGduSp3FwURVQj4CQKFrFtjLC0RL+snlKH7t9CZ/k9SPxuwECIPD2XpDphn76i00eGW3tmUjypJjJux7wijjr60gqPVnvApQMaW9VIAd9bru6T8Foe9aMmF/Cjcp1CVIBU4gGsoZNWbbJ3tJoJBTXJytU/GBaP6jVK0d+TmF5eUzm4Sa8892tMs7Taw+KF7SBZwEehkVVjIs7cnJaFvQsa7gfd92Nxzw6ZwWt/8dBq19NBtzLxNKXZbifybxz//svtG+3X5C2Xmbh6ZuUUPgaEOpWUAIUJLC/IA0Yjdf6o397OQurBGd9yur2upI5sxKSN8UbQBg1Ews9oLe6oBmvkdhpetuKCTHVRrRQOcaRWAgcIVPqEK8FfUQZ4EFb1YyzC3VLo6zMNiPFJsl/WJ56uEhGJeasKZ5cU2jfvA08fH7fP1PR777doAPTcpV7uEhgB"
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_01Vxmszzke5m6L3kQMEoxk1s",
+          "name": "submit_answer",
+          "input": {
+            "text": "**Short answer:** In this scenario, substitute supply narrows the gap but does not close it within the 26[1] week horizon. Every site figure below is synthetic demonstration data. The trade flows are real Eurostat data.\n\n**Scenario:** China's gallium exports to Germany stop completely, with shortages shared pro rata. The model also cuts the flows it routes through Cyprus and Slovakia. Germany's own direct imports from China were small in September 2026: 14[2] kg/month, about 1.5%[3] of the total. Russia was the top origin at about 62.6%[4]. The scenario's China inflow is larger, at 148.6[5] kg/week, because it includes re-exports.\n\n**Which sites run short first** (weeks until stock runs out). The low-end figures come from low-stock runs, not probabilities.\n- Unattributed gallium buyers: central estimate 9[6] weeks, low-stock run 4[7] weeks.\n- Demo Wafer Works, plant B (semiconductors): central estimate 9[8] weeks, low-stock run 6[9] weeks.\n- Demo Wafer Works, plant A (semiconductors): central estimate 13[10] weeks, low-stock run 10[11] weeks. Plant A is the only site with reported stock. The other sites use assumed stock cover, so their timings are less certain.\n- Demo Radar Systems (defence) and Demo Telecom Devices: central run 26[12] weeks, which is the whole horizon. The low-stock run shows 24[13] weeks.\n- Demo Base Station Integrator shows no shortfall within the horizon.\n\n**Can substitutes close the gap?** Only partly.\n- With substitutes, the peak shortfall is about 80.8[14] kg/week in the central run. It falls in week 13[15] and is still 80.8[16] kg/week at the end of the horizon.\n- Without substitutes, the central-run peak would be about 212.1[17] kg/week.\n- Japan and Russia can start in week 4[18], but their spare capacity is small. Other producers (DE, HU, KZ, KR, UA) have spare capacity but start only in week 26[19].\n- Confidence in the substitute estimates is low, at 0.6[20]. They rest on USGS capacity minus production.",
+            "claims": [
+              {
+                "id": 1,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "assumptions.horizon_weeks"
+              },
+              {
+                "id": 2,
+                "tool_call_id": "toolu_0116hkskALh5egwuNTyrcrLj",
+                "path": "by_origin[2].value.p50"
+              },
+              {
+                "id": 3,
+                "tool_call_id": "toolu_0116hkskALh5egwuNTyrcrLj",
+                "path": "by_origin[2].share.p50"
+              },
+              {
+                "id": 4,
+                "tool_call_id": "toolu_0116hkskALh5egwuNTyrcrLj",
+                "path": "top.share.p50"
+              },
+              {
+                "id": 5,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "inflows[9].weekly.p50"
+              },
+              {
+                "id": 6,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "sites[5].time_to_survive.p50"
+              },
+              {
+                "id": 7,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "sites[5].time_to_survive.p10"
+              },
+              {
+                "id": 8,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "sites[0].time_to_survive.p50"
+              },
+              {
+                "id": 9,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "sites[0].time_to_survive.p10"
+              },
+              {
+                "id": 10,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "sites[1].time_to_survive.p50"
+              },
+              {
+                "id": 11,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "sites[1].time_to_survive.p10"
+              },
+              {
+                "id": 12,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "sites[2].time_to_survive.p50"
+              },
+              {
+                "id": 13,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "sites[2].time_to_survive.p10"
+              },
+              {
+                "id": 14,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "gaps[0].peak_short.p50"
+              },
+              {
+                "id": 15,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "gaps[0].peak_week"
+              },
+              {
+                "id": 16,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "gaps[0].short_at_horizon.p50"
+              },
+              {
+                "id": 17,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "gaps[0].peak_short_without_substitutes.p50"
+              },
+              {
+                "id": 18,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "substitutes[1].start_week"
+              },
+              {
+                "id": 19,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "substitutes[0].start_week"
+              },
+              {
+                "id": 20,
+                "tool_call_id": "toolu_01LxAtkXwz1JWXT6MogXBehE",
+                "path": "substitutes[0].spare_yearly.confidence"
+              }
+            ]
+          },
+          "caller": {
+            "type": "direct"
+          }
+        }
+      ],
+      "container": null,
+      "stop_reason": "tool_use",
+      "stop_sequence": null,
+      "stop_details": null,
+      "usage": {
+        "input_tokens": 22047,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 2927,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 0
+        },
+        "iterations": [
+          {
+            "input_tokens": 22047,
+            "output_tokens": 2203,
+            "cache_read_input_tokens": 2927,
+            "cache_creation_input_tokens": 0,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 0
+            },
+            "type": "message",
+            "model": null
+          }
+        ],
+        "output_tokens": 2203,
+        "output_tokens_details": {
+          "thinking_tokens": 202
+        },
+        "service_tier": "standard",
+        "inference_geo": "global",
+        "speed": "standard"
+      },
+      "diagnostics": null
+    }
+  ],
+  "toolResults": [
+    {
+      "name": "run_shock_scenario",
+      "input": {
+        "origin": "CN",
+        "country": "DE",
+        "remaining_share": 0,
+        "substitutes": true
+      },
+      "isError": false,
+      "structured": {
+        "run_id": "31fef934-0f53-4a56-bf94-ce7d1ad81a74",
+        "as_of": "2026-12-08T18:07:27.103Z",
+        "engine": "scenario-engine@2",
+        "assumptions": {
+          "country": "DE",
+          "origin": "CN",
+          "remaining_share": 0,
+          "rule": "pro_rata",
+          "horizon_weeks": 26,
+          "substitutes": true,
+          "reexports": "adjust"
+        },
+        "note": "Ranges are bounds from low- and high-stock runs, not true P10-P90. A time_to_survive whose p50 equals the horizon means the central run never runs short.",
+        "inflows": [
+          {
+            "origin": "TR",
+            "weekly": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "US",
+            "weekly": {
+              "p10": 0.8846153846153846,
+              "p50": 0.8846153846153846,
+              "p90": 0.8846153846153846,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "NL",
+            "weekly": {
+              "p10": 2.3653846153846154,
+              "p50": 2.3653846153846154,
+              "p90": 2.3653846153846154,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "PL",
+            "weekly": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "UA",
+            "weekly": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "HK",
+            "weekly": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "LT",
+            "weekly": {
+              "p10": 0.019230769230769232,
+              "p50": 0.019230769230769232,
+              "p90": 0.019230769230769232,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "IN",
+            "weekly": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "TW",
+            "weekly": {
+              "p10": 20.903846153846153,
+              "p50": 20.903846153846153,
+              "p90": 20.903846153846153,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "CN",
+            "weekly": {
+              "p10": 148.55769230769232,
+              "p50": 148.55769230769232,
+              "p90": 148.55769230769232,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": true,
+            "origin_share": {
+              "p10": 1,
+              "p50": 1,
+              "p90": 1,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "reported",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "FR",
+            "weekly": {
+              "p10": 1.1346153846153846,
+              "p50": 1.1346153846153846,
+              "p90": 1.1346153846153846,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "RU",
+            "weekly": {
+              "p10": 42.07692307692308,
+              "p50": 42.07692307692308,
+              "p90": 42.07692307692308,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "BE",
+            "weekly": {
+              "p10": 1.0961538461538463,
+              "p50": 1.0961538461538463,
+              "p90": 1.0961538461538463,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "JP",
+            "weekly": {
+              "p10": 10.23076923076923,
+              "p50": 10.23076923076923,
+              "p90": 10.23076923076923,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "LI",
+            "weekly": {
+              "p10": 0.6730769230769231,
+              "p50": 0.6730769230769231,
+              "p90": 0.6730769230769231,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "KR",
+            "weekly": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "CY",
+            "weekly": {
+              "p10": 7.538461538461538,
+              "p50": 7.538461538461538,
+              "p90": 7.538461538461538,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": true,
+            "origin_share": {
+              "p10": 0.5260143485862422,
+              "p50": 0.5260143485862422,
+              "p90": 0.5260143485862422,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "GB",
+            "weekly": {
+              "p10": 2.769230769230769,
+              "p50": 2.769230769230769,
+              "p90": 2.769230769230769,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "LU",
+            "weekly": {
+              "p10": 0.9615384615384616,
+              "p50": 0.9615384615384616,
+              "p90": 0.9615384615384616,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "RO",
+            "weekly": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "CH",
+            "weekly": {
+              "p10": 1.25,
+              "p50": 1.25,
+              "p90": 1.25,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "SK",
+            "weekly": {
+              "p10": 208.26923076923077,
+              "p50": 208.26923076923077,
+              "p90": 208.26923076923077,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": true,
+            "origin_share": {
+              "p10": 0.286286859433152,
+              "p50": 0.286286859433152,
+              "p90": 0.286286859433152,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "IT",
+            "weekly": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "CA",
+            "weekly": {
+              "p10": 32.78846153846154,
+              "p50": 32.78846153846154,
+              "p90": 32.78846153846154,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "CZ",
+            "weekly": {
+              "p10": 0.1346153846153846,
+              "p50": 0.1346153846153846,
+              "p90": 0.1346153846153846,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "origin": "AT",
+            "weekly": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "shocked": false,
+            "origin_share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          }
+        ],
+        "sites": [
+          {
+            "id": "site:demo-ww-b",
+            "name": "Demo Wafer Works, plant B",
+            "kind": "site",
+            "sector": "Semiconductors",
+            "synthetic": true,
+            "demand": {
+              "p10": 120.41346153846156,
+              "p50": 120.41346153846156,
+              "p90": 120.41346153846156,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "time_to_survive": {
+              "p10": 6,
+              "p50": 9,
+              "p90": 16,
+              "unit": "weeks",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "time_to_recover": {
+              "p10": 26,
+              "p50": 26,
+              "p90": 26,
+              "unit": "weeks",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "initial_stock": {
+              "kind": "assumed",
+              "stock": {
+                "p10": 337.15769230769234,
+                "p50": 481.65384615384625,
+                "p90": 626.1500000000001,
+                "unit": "kg",
+                "confidence": 0.9,
+                "basis": "inferred",
+                "synthetic": true,
+                "source": {
+                  "id": "assumption:stock-weeks",
+                  "name": "Assumption: 4 weeks of cover"
+                },
+                "period": {
+                  "start": "2026-12-08",
+                  "end": "2026-12-14",
+                  "fromSource": true
+                },
+                "receivedAt": "2026-12-08T18:07:27.103Z"
+              },
+              "note": null
+            }
+          },
+          {
+            "id": "site:demo-ww-a",
+            "name": "Demo Wafer Works, plant A",
+            "kind": "site",
+            "sector": "Semiconductors",
+            "synthetic": true,
+            "demand": {
+              "p10": 168.57884615384611,
+              "p50": 168.57884615384611,
+              "p90": 168.57884615384611,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "time_to_survive": {
+              "p10": 10,
+              "p50": 13,
+              "p90": 15,
+              "unit": "weeks",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "time_to_recover": {
+              "p10": 26,
+              "p50": 26,
+              "p90": 26,
+              "unit": "weeks",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "initial_stock": {
+              "kind": "reported",
+              "stock": {
+                "p10": 704.327193769989,
+                "p50": 769.8,
+                "p90": 835.2728062300109,
+                "unit": "kg",
+                "confidence": 0.8,
+                "basis": "reported",
+                "synthetic": true,
+                "source": {
+                  "id": "company:demo-wafer-works@platform",
+                  "name": "Demo Wafer Works, via the supply-chain platform (synthetic stand-in)"
+                },
+                "period": {
+                  "start": "2026-12-07",
+                  "end": "2026-12-07",
+                  "fromSource": true
+                },
+                "receivedAt": "2026-12-08T13:14:18.674Z"
+              },
+              "note": null
+            }
+          },
+          {
+            "id": "site:demo-radar",
+            "name": "Demo Radar Systems",
+            "kind": "site",
+            "sector": "Defence",
+            "synthetic": true,
+            "demand": {
+              "p10": 115.59692307692308,
+              "p50": 115.59692307692308,
+              "p90": 115.59692307692308,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "time_to_survive": {
+              "p10": 24,
+              "p50": 26,
+              "p90": 26,
+              "unit": "weeks",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "time_to_recover": null,
+            "initial_stock": {
+              "kind": "assumed",
+              "stock": {
+                "p10": 323.67138461538457,
+                "p50": 462.3876923076923,
+                "p90": 601.104,
+                "unit": "kg",
+                "confidence": 0.9,
+                "basis": "inferred",
+                "synthetic": true,
+                "source": {
+                  "id": "assumption:stock-weeks",
+                  "name": "Assumption: 4 weeks of cover"
+                },
+                "period": {
+                  "start": "2026-12-08",
+                  "end": "2026-12-14",
+                  "fromSource": true
+                },
+                "receivedAt": "2026-12-08T18:07:27.103Z"
+              },
+              "note": null
+            }
+          },
+          {
+            "id": "site:demo-telecom",
+            "name": "Demo Telecom Devices",
+            "kind": "site",
+            "sector": "Telecom equipment",
+            "synthetic": true,
+            "demand": {
+              "p10": 101.14730769230769,
+              "p50": 101.14730769230769,
+              "p90": 101.14730769230769,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "time_to_survive": {
+              "p10": 24,
+              "p50": 26,
+              "p90": 26,
+              "unit": "weeks",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "time_to_recover": null,
+            "initial_stock": {
+              "kind": "assumed",
+              "stock": {
+                "p10": 283.2124615384615,
+                "p50": 404.58923076923077,
+                "p90": 525.966,
+                "unit": "kg",
+                "confidence": 0.9,
+                "basis": "inferred",
+                "synthetic": true,
+                "source": {
+                  "id": "assumption:stock-weeks",
+                  "name": "Assumption: 4 weeks of cover"
+                },
+                "period": {
+                  "start": "2026-12-08",
+                  "end": "2026-12-14",
+                  "fromSource": true
+                },
+                "receivedAt": "2026-12-08T18:07:27.103Z"
+              },
+              "note": null
+            }
+          },
+          {
+            "id": "site:demo-integrator",
+            "name": "Demo Base Station Integrator",
+            "kind": "site",
+            "sector": "Telecom networks",
+            "synthetic": true,
+            "demand": {
+              "p10": 60.68838461538462,
+              "p50": 60.68838461538462,
+              "p90": 60.68838461538462,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "time_to_survive": null,
+            "time_to_recover": null,
+            "initial_stock": {
+              "kind": "assumed",
+              "stock": {
+                "p10": 169.92747692307694,
+                "p50": 242.75353846153848,
+                "p90": 315.5796,
+                "unit": "kg",
+                "confidence": 0.9,
+                "basis": "inferred",
+                "synthetic": true,
+                "source": {
+                  "id": "assumption:stock-weeks",
+                  "name": "Assumption: 4 weeks of cover"
+                },
+                "period": {
+                  "start": "2026-12-08",
+                  "end": "2026-12-14",
+                  "fromSource": true
+                },
+                "receivedAt": "2026-12-08T18:07:27.103Z"
+              },
+              "note": null
+            }
+          },
+          {
+            "id": "unattributed:market:DE:gallium",
+            "name": "Unattributed buyers",
+            "kind": "unattributed",
+            "sector": null,
+            "synthetic": true,
+            "demand": {
+              "p10": 192.6615384615385,
+              "p50": 192.6615384615385,
+              "p90": 192.6615384615385,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "time_to_survive": {
+              "p10": 4,
+              "p50": 9,
+              "p90": 14,
+              "unit": "weeks",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "time_to_recover": {
+              "p10": 26,
+              "p50": 26,
+              "p90": 26,
+              "unit": "weeks",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "initial_stock": {
+              "kind": "assumed",
+              "stock": {
+                "p10": 404.5892307692308,
+                "p50": 577.9846153846155,
+                "p90": 751.3800000000002,
+                "unit": "kg",
+                "confidence": 0.9,
+                "basis": "inferred",
+                "synthetic": true,
+                "source": {
+                  "id": "assumption:stock-weeks",
+                  "name": "Assumption: 3 weeks of cover"
+                },
+                "period": {
+                  "start": "2026-12-08",
+                  "end": "2026-12-14",
+                  "fromSource": true
+                },
+                "receivedAt": "2026-12-08T18:07:27.103Z"
+              },
+              "note": null
+            }
+          },
+          {
+            "id": "unattributed:market:DE:rf_amplifier",
+            "name": "Unattributed buyers",
+            "kind": "unattributed",
+            "sector": null,
+            "synthetic": true,
+            "demand": {
+              "p10": 40.45892307692307,
+              "p50": 40.45892307692307,
+              "p90": 40.45892307692307,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "time_to_survive": null,
+            "time_to_recover": null,
+            "initial_stock": {
+              "kind": "assumed",
+              "stock": {
+                "p10": 84.96373846153844,
+                "p50": 121.37676923076921,
+                "p90": 157.78979999999999,
+                "unit": "kg",
+                "confidence": 0.9,
+                "basis": "inferred",
+                "synthetic": true,
+                "source": {
+                  "id": "assumption:stock-weeks",
+                  "name": "Assumption: 3 weeks of cover"
+                },
+                "period": {
+                  "start": "2026-12-08",
+                  "end": "2026-12-14",
+                  "fromSource": true
+                },
+                "receivedAt": "2026-12-08T18:07:27.103Z"
+              },
+              "note": null
+            }
+          },
+          {
+            "id": "unattributed:market:DE:gaas_wafer",
+            "name": "Unattributed buyers",
+            "kind": "unattributed",
+            "sector": null,
+            "synthetic": true,
+            "demand": {
+              "p10": 72.24807692307692,
+              "p50": 72.24807692307692,
+              "p90": 72.24807692307692,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "time_to_survive": {
+              "p10": 19,
+              "p50": 26,
+              "p90": 26,
+              "unit": "weeks",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "time_to_recover": null,
+            "initial_stock": {
+              "kind": "assumed",
+              "stock": {
+                "p10": 151.72096153846152,
+                "p50": 216.74423076923077,
+                "p90": 281.7675,
+                "unit": "kg",
+                "confidence": 0.9,
+                "basis": "inferred",
+                "synthetic": true,
+                "source": {
+                  "id": "assumption:stock-weeks",
+                  "name": "Assumption: 3 weeks of cover"
+                },
+                "period": {
+                  "start": "2026-12-08",
+                  "end": "2026-12-14",
+                  "fromSource": true
+                },
+                "receivedAt": "2026-12-08T18:07:27.103Z"
+              },
+              "note": null
+            }
+          }
+        ],
+        "gaps": [
+          {
+            "material": "gallium",
+            "peak_week": 13,
+            "peak_short": {
+              "p10": 0,
+              "p50": 80.76318406692535,
+              "p90": 80.76318406692535,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2027-03-09",
+                "end": "2027-03-15",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "short_at_horizon": {
+              "p10": 80.76318406692535,
+              "p50": 80.76318406692535,
+              "p90": 80.76318406692535,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2027-06-01",
+                "end": "2027-06-07",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "peak_short_without_substitutes": {
+              "p10": 150.90028556868157,
+              "p50": 212.14777523667007,
+              "p90": 212.14777523667007,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2027-02-23",
+                "end": "2027-03-01",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "material": "rf_amplifier",
+            "peak_week": null,
+            "peak_short": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2026-12-08",
+                "end": "2026-12-14",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "short_at_horizon": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2027-06-01",
+                "end": "2027-06-07",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "peak_short_without_substitutes": {
+              "p10": 0,
+              "p50": 4.9147411168874555,
+              "p90": 44.55103279970072,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2027-06-01",
+                "end": "2027-06-07",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "material": "gaas_wafer",
+            "peak_week": null,
+            "peak_short": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2026-12-08",
+                "end": "2026-12-14",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "short_at_horizon": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 48.4579104401552,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2027-06-01",
+                "end": "2027-06-07",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "peak_short_without_substitutes": {
+              "p10": 0,
+              "p50": 127.28866514200206,
+              "p90": 127.28866514200206,
+              "unit": "kg/week",
+              "confidence": 0.9,
+              "basis": "inferred",
+              "synthetic": true,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2027-04-20",
+                "end": "2027-04-26",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          }
+        ],
+        "substitutes": [
+          {
+            "countries": ["DE", "HU", "KZ", "KR", "UA"],
+            "idle": true,
+            "start_week": 26,
+            "spare_yearly": {
+              "p10": 100000,
+              "p50": 100000,
+              "p90": 100000,
+              "unit": "kg/year",
+              "confidence": 0.6,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "usgs-mcs-2026",
+                "name": "U.S. Geological Survey, MCS 2026 (capacity - production)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "share_for_country": {
+              "p10": 0.8155181768855128,
+              "p50": 0.8155181768855128,
+              "p90": 0.8155181768855128,
+              "unit": "share",
+              "confidence": 0.6,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "countries": ["JP"],
+            "idle": false,
+            "start_week": 4,
+            "spare_yearly": {
+              "p10": 7000,
+              "p50": 7000,
+              "p90": 7000,
+              "unit": "kg/year",
+              "confidence": 0.6,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "usgs-mcs-2026",
+                "name": "U.S. Geological Survey, MCS 2026 (capacity - production)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "share_for_country": {
+              "p10": 0.5547445255474452,
+              "p50": 0.5547445255474452,
+              "p90": 0.5547445255474452,
+              "unit": "share",
+              "confidence": 0.6,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          },
+          {
+            "countries": ["RU"],
+            "idle": false,
+            "start_week": 4,
+            "spare_yearly": {
+              "p10": 4000,
+              "p50": 4000,
+              "p90": 4000,
+              "unit": "kg/year",
+              "confidence": 0.6,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "usgs-mcs-2026",
+                "name": "U.S. Geological Survey, MCS 2026 (capacity - production)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            },
+            "share_for_country": {
+              "p10": 0.7371967654986523,
+              "p50": 0.7371967654986523,
+              "p90": 0.7371967654986523,
+              "unit": "share",
+              "confidence": 0.6,
+              "basis": "inferred",
+              "synthetic": false,
+              "source": {
+                "id": "rule:scenario-engine@2",
+                "name": "Scenario engine (v1)"
+              },
+              "period": {
+                "start": "2025-10-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-12-08T18:07:27.103Z"
+            }
+          }
+        ]
+      },
+      "text": "{\"run_id\":\"31fef934-0f53-4a56-bf94-ce7d1ad81a74\",\"as_of\":\"2026-12-08T18:07:27.103Z\",\"engine\":\"scenario-engine@2\",\"assumptions\":{\"country\":\"DE\",\"origin\":\"CN\",\"remaining_share\":0,\"rule\":\"pro_rata\",\"horizon_weeks\":26,\"substitutes\":true,\"reexports\":\"adjust\"},\"note\":\"Ranges are bounds from low- and high-stock runs, not true P10-P90. A time_to_survive whose p50 equals the horizon means the central run never runs short.\",\"inflows\":[{\"origin\":\"TR\",\"weekly\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"US\",\"weekly\":{\"p10\":0.8846153846153846,\"p50\":0.8846153846153846,\"p90\":0.8846153846153846,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"NL\",\"weekly\":{\"p10\":2.3653846153846154,\"p50\":2.3653846153846154,\"p90\":2.3653846153846154,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"PL\",\"weekly\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"UA\",\"weekly\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"HK\",\"weekly\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"LT\",\"weekly\":{\"p10\":0.019230769230769232,\"p50\":0.019230769230769232,\"p90\":0.019230769230769232,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"IN\",\"weekly\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"TW\",\"weekly\":{\"p10\":20.903846153846153,\"p50\":20.903846153846153,\"p90\":20.903846153846153,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"CN\",\"weekly\":{\"p10\":148.55769230769232,\"p50\":148.55769230769232,\"p90\":148.55769230769232,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":true,\"origin_share\":{\"p10\":1,\"p50\":1,\"p90\":1,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"reported\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"FR\",\"weekly\":{\"p10\":1.1346153846153846,\"p50\":1.1346153846153846,\"p90\":1.1346153846153846,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"RU\",\"weekly\":{\"p10\":42.07692307692308,\"p50\":42.07692307692308,\"p90\":42.07692307692308,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"BE\",\"weekly\":{\"p10\":1.0961538461538463,\"p50\":1.0961538461538463,\"p90\":1.0961538461538463,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"JP\",\"weekly\":{\"p10\":10.23076923076923,\"p50\":10.23076923076923,\"p90\":10.23076923076923,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"LI\",\"weekly\":{\"p10\":0.6730769230769231,\"p50\":0.6730769230769231,\"p90\":0.6730769230769231,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"KR\",\"weekly\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"CY\",\"weekly\":{\"p10\":7.538461538461538,\"p50\":7.538461538461538,\"p90\":7.538461538461538,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":true,\"origin_share\":{\"p10\":0.5260143485862422,\"p50\":0.5260143485862422,\"p90\":0.5260143485862422,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"GB\",\"weekly\":{\"p10\":2.769230769230769,\"p50\":2.769230769230769,\"p90\":2.769230769230769,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"LU\",\"weekly\":{\"p10\":0.9615384615384616,\"p50\":0.9615384615384616,\"p90\":0.9615384615384616,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"RO\",\"weekly\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"CH\",\"weekly\":{\"p10\":1.25,\"p50\":1.25,\"p90\":1.25,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"SK\",\"weekly\":{\"p10\":208.26923076923077,\"p50\":208.26923076923077,\"p90\":208.26923076923077,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":true,\"origin_share\":{\"p10\":0.286286859433152,\"p50\":0.286286859433152,\"p90\":0.286286859433152,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"IT\",\"weekly\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"CA\",\"weekly\":{\"p10\":32.78846153846154,\"p50\":32.78846153846154,\"p90\":32.78846153846154,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"CZ\",\"weekly\":{\"p10\":0.1346153846153846,\"p50\":0.1346153846153846,\"p90\":0.1346153846153846,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"origin\":\"AT\",\"weekly\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"shocked\":false,\"origin_share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}}],\"sites\":[{\"id\":\"site:demo-ww-b\",\"name\":\"Demo Wafer Works, plant B\",\"kind\":\"site\",\"sector\":\"Semiconductors\",\"synthetic\":true,\"demand\":{\"p10\":120.41346153846156,\"p50\":120.41346153846156,\"p90\":120.41346153846156,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"time_to_survive\":{\"p10\":6,\"p50\":9,\"p90\":16,\"unit\":\"weeks\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"time_to_recover\":{\"p10\":26,\"p50\":26,\"p90\":26,\"unit\":\"weeks\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"initial_stock\":{\"kind\":\"assumed\",\"stock\":{\"p10\":337.15769230769234,\"p50\":481.65384615384625,\"p90\":626.1500000000001,\"unit\":\"kg\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"assumption:stock-weeks\",\"name\":\"Assumption: 4 weeks of cover\"},\"period\":{\"start\":\"2026-12-08\",\"end\":\"2026-12-14\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"note\":null}},{\"id\":\"site:demo-ww-a\",\"name\":\"Demo Wafer Works, plant A\",\"kind\":\"site\",\"sector\":\"Semiconductors\",\"synthetic\":true,\"demand\":{\"p10\":168.57884615384611,\"p50\":168.57884615384611,\"p90\":168.57884615384611,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"time_to_survive\":{\"p10\":10,\"p50\":13,\"p90\":15,\"unit\":\"weeks\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"time_to_recover\":{\"p10\":26,\"p50\":26,\"p90\":26,\"unit\":\"weeks\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"initial_stock\":{\"kind\":\"reported\",\"stock\":{\"p10\":704.327193769989,\"p50\":769.8,\"p90\":835.2728062300109,\"unit\":\"kg\",\"confidence\":0.8,\"basis\":\"reported\",\"synthetic\":true,\"source\":{\"id\":\"company:demo-wafer-works@platform\",\"name\":\"Demo Wafer Works, via the supply-chain platform (synthetic stand-in)\"},\"period\":{\"start\":\"2026-12-07\",\"end\":\"2026-12-07\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T13:14:18.674Z\"},\"note\":null}},{\"id\":\"site:demo-radar\",\"name\":\"Demo Radar Systems\",\"kind\":\"site\",\"sector\":\"Defence\",\"synthetic\":true,\"demand\":{\"p10\":115.59692307692308,\"p50\":115.59692307692308,\"p90\":115.59692307692308,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"time_to_survive\":{\"p10\":24,\"p50\":26,\"p90\":26,\"unit\":\"weeks\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"time_to_recover\":null,\"initial_stock\":{\"kind\":\"assumed\",\"stock\":{\"p10\":323.67138461538457,\"p50\":462.3876923076923,\"p90\":601.104,\"unit\":\"kg\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"assumption:stock-weeks\",\"name\":\"Assumption: 4 weeks of cover\"},\"period\":{\"start\":\"2026-12-08\",\"end\":\"2026-12-14\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"note\":null}},{\"id\":\"site:demo-telecom\",\"name\":\"Demo Telecom Devices\",\"kind\":\"site\",\"sector\":\"Telecom equipment\",\"synthetic\":true,\"demand\":{\"p10\":101.14730769230769,\"p50\":101.14730769230769,\"p90\":101.14730769230769,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"time_to_survive\":{\"p10\":24,\"p50\":26,\"p90\":26,\"unit\":\"weeks\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"time_to_recover\":null,\"initial_stock\":{\"kind\":\"assumed\",\"stock\":{\"p10\":283.2124615384615,\"p50\":404.58923076923077,\"p90\":525.966,\"unit\":\"kg\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"assumption:stock-weeks\",\"name\":\"Assumption: 4 weeks of cover\"},\"period\":{\"start\":\"2026-12-08\",\"end\":\"2026-12-14\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"note\":null}},{\"id\":\"site:demo-integrator\",\"name\":\"Demo Base Station Integrator\",\"kind\":\"site\",\"sector\":\"Telecom networks\",\"synthetic\":true,\"demand\":{\"p10\":60.68838461538462,\"p50\":60.68838461538462,\"p90\":60.68838461538462,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"time_to_survive\":null,\"time_to_recover\":null,\"initial_stock\":{\"kind\":\"assumed\",\"stock\":{\"p10\":169.92747692307694,\"p50\":242.75353846153848,\"p90\":315.5796,\"unit\":\"kg\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"assumption:stock-weeks\",\"name\":\"Assumption: 4 weeks of cover\"},\"period\":{\"start\":\"2026-12-08\",\"end\":\"2026-12-14\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"note\":null}},{\"id\":\"unattributed:market:DE:gallium\",\"name\":\"Unattributed buyers\",\"kind\":\"unattributed\",\"sector\":null,\"synthetic\":true,\"demand\":{\"p10\":192.6615384615385,\"p50\":192.6615384615385,\"p90\":192.6615384615385,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"time_to_survive\":{\"p10\":4,\"p50\":9,\"p90\":14,\"unit\":\"weeks\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"time_to_recover\":{\"p10\":26,\"p50\":26,\"p90\":26,\"unit\":\"weeks\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"initial_stock\":{\"kind\":\"assumed\",\"stock\":{\"p10\":404.5892307692308,\"p50\":577.9846153846155,\"p90\":751.3800000000002,\"unit\":\"kg\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"assumption:stock-weeks\",\"name\":\"Assumption: 3 weeks of cover\"},\"period\":{\"start\":\"2026-12-08\",\"end\":\"2026-12-14\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"note\":null}},{\"id\":\"unattributed:market:DE:rf_amplifier\",\"name\":\"Unattributed buyers\",\"kind\":\"unattributed\",\"sector\":null,\"synthetic\":true,\"demand\":{\"p10\":40.45892307692307,\"p50\":40.45892307692307,\"p90\":40.45892307692307,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"time_to_survive\":null,\"time_to_recover\":null,\"initial_stock\":{\"kind\":\"assumed\",\"stock\":{\"p10\":84.96373846153844,\"p50\":121.37676923076921,\"p90\":157.78979999999999,\"unit\":\"kg\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"assumption:stock-weeks\",\"name\":\"Assumption: 3 weeks of cover\"},\"period\":{\"start\":\"2026-12-08\",\"end\":\"2026-12-14\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"note\":null}},{\"id\":\"unattributed:market:DE:gaas_wafer\",\"name\":\"Unattributed buyers\",\"kind\":\"unattributed\",\"sector\":null,\"synthetic\":true,\"demand\":{\"p10\":72.24807692307692,\"p50\":72.24807692307692,\"p90\":72.24807692307692,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"time_to_survive\":{\"p10\":19,\"p50\":26,\"p90\":26,\"unit\":\"weeks\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"time_to_recover\":null,\"initial_stock\":{\"kind\":\"assumed\",\"stock\":{\"p10\":151.72096153846152,\"p50\":216.74423076923077,\"p90\":281.7675,\"unit\":\"kg\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"assumption:stock-weeks\",\"name\":\"Assumption: 3 weeks of cover\"},\"period\":{\"start\":\"2026-12-08\",\"end\":\"2026-12-14\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"note\":null}}],\"gaps\":[{\"material\":\"gallium\",\"peak_week\":13,\"peak_short\":{\"p10\":0,\"p50\":80.76318406692535,\"p90\":80.76318406692535,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2027-03-09\",\"end\":\"2027-03-15\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"short_at_horizon\":{\"p10\":80.76318406692535,\"p50\":80.76318406692535,\"p90\":80.76318406692535,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2027-06-01\",\"end\":\"2027-06-07\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"peak_short_without_substitutes\":{\"p10\":150.90028556868157,\"p50\":212.14777523667007,\"p90\":212.14777523667007,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2027-02-23\",\"end\":\"2027-03-01\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"material\":\"rf_amplifier\",\"peak_week\":null,\"peak_short\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2026-12-08\",\"end\":\"2026-12-14\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"short_at_horizon\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2027-06-01\",\"end\":\"2027-06-07\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"peak_short_without_substitutes\":{\"p10\":0,\"p50\":4.9147411168874555,\"p90\":44.55103279970072,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2027-06-01\",\"end\":\"2027-06-07\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"material\":\"gaas_wafer\",\"peak_week\":null,\"peak_short\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2026-12-08\",\"end\":\"2026-12-14\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"short_at_horizon\":{\"p10\":0,\"p50\":0,\"p90\":48.4579104401552,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2027-06-01\",\"end\":\"2027-06-07\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"peak_short_without_substitutes\":{\"p10\":0,\"p50\":127.28866514200206,\"p90\":127.28866514200206,\"unit\":\"kg/week\",\"confidence\":0.9,\"basis\":\"inferred\",\"synthetic\":true,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2027-04-20\",\"end\":\"2027-04-26\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}}],\"substitutes\":[{\"countries\":[\"DE\",\"HU\",\"KZ\",\"KR\",\"UA\"],\"idle\":true,\"start_week\":26,\"spare_yearly\":{\"p10\":100000,\"p50\":100000,\"p90\":100000,\"unit\":\"kg/year\",\"confidence\":0.6,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"usgs-mcs-2026\",\"name\":\"U.S. Geological Survey, MCS 2026 (capacity - production)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"share_for_country\":{\"p10\":0.8155181768855128,\"p50\":0.8155181768855128,\"p90\":0.8155181768855128,\"unit\":\"share\",\"confidence\":0.6,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"countries\":[\"JP\"],\"idle\":false,\"start_week\":4,\"spare_yearly\":{\"p10\":7000,\"p50\":7000,\"p90\":7000,\"unit\":\"kg/year\",\"confidence\":0.6,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"usgs-mcs-2026\",\"name\":\"U.S. Geological Survey, MCS 2026 (capacity - production)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"share_for_country\":{\"p10\":0.5547445255474452,\"p50\":0.5547445255474452,\"p90\":0.5547445255474452,\"unit\":\"share\",\"confidence\":0.6,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}},{\"countries\":[\"RU\"],\"idle\":false,\"start_week\":4,\"spare_yearly\":{\"p10\":4000,\"p50\":4000,\"p90\":4000,\"unit\":\"kg/year\",\"confidence\":0.6,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"usgs-mcs-2026\",\"name\":\"U.S. Geological Survey, MCS 2026 (capacity - production)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"},\"share_for_country\":{\"p10\":0.7371967654986523,\"p50\":0.7371967654986523,\"p90\":0.7371967654986523,\"unit\":\"share\",\"confidence\":0.6,\"basis\":\"inferred\",\"synthetic\":false,\"source\":{\"id\":\"rule:scenario-engine@2\",\"name\":\"Scenario engine (v1)\"},\"period\":{\"start\":\"2025-10-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-12-08T18:07:27.103Z\"}}]}"
+    },
+    {
+      "name": "import_exposure",
+      "input": {
+        "market": "DE"
+      },
+      "isError": false,
+      "structured": {
+        "market": "DE",
+        "material": "gallium",
+        "month": "2026-09",
+        "total": {
+          "p10": 918,
+          "p50": 918,
+          "p90": 918,
+          "unit": "kg/month",
+          "confidence": 0.95,
+          "basis": "derived",
+          "synthetic": false,
+          "source": {
+            "id": "rule:concentration@1",
+            "name": "Import concentration (v1)"
+          },
+          "period": {
+            "start": "2026-09-01",
+            "end": "2026-09-30",
+            "fromSource": true
+          },
+          "receivedAt": "2026-11-13T08:58:02.000Z"
+        },
+        "top": {
+          "origin": "RU",
+          "share": {
+            "p10": 0.6263616557734205,
+            "p50": 0.6263616557734205,
+            "p90": 0.6263616557734205,
+            "unit": "share",
+            "confidence": 0.95,
+            "basis": "derived",
+            "synthetic": false,
+            "source": {
+              "id": "rule:concentration@1",
+              "name": "Import concentration (v1)"
+            },
+            "period": {
+              "start": "2026-09-01",
+              "end": "2026-09-30",
+              "fromSource": true
+            },
+            "receivedAt": "2026-11-13T08:58:02.000Z"
+          }
+        },
+        "hhi": {
+          "p10": 5194.512082247569,
+          "p50": 5194.512082247569,
+          "p90": 5194.512082247569,
+          "unit": "HHI",
+          "confidence": 0.95,
+          "basis": "derived",
+          "synthetic": false,
+          "source": {
+            "id": "rule:concentration@1",
+            "name": "Import concentration (v1)"
+          },
+          "period": {
+            "start": "2026-09-01",
+            "end": "2026-09-30",
+            "fromSource": true
+          },
+          "receivedAt": "2026-11-13T08:58:02.000Z"
+        },
+        "by_origin": [
+          {
+            "origin": "RU",
+            "value": {
+              "p10": 575,
+              "p50": 575,
+              "p90": 575,
+              "unit": "kg/month",
+              "confidence": 0.95,
+              "basis": "reported",
+              "synthetic": false,
+              "source": {
+                "id": "eurostat-comext",
+                "name": "Eurostat Comext (EU trade by CN8, monthly)"
+              },
+              "period": {
+                "start": "2026-09-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-11-13T08:58:02.000Z"
+            },
+            "share": {
+              "p10": 0.6263616557734205,
+              "p50": 0.6263616557734205,
+              "p90": 0.6263616557734205,
+              "unit": "share",
+              "confidence": 0.95,
+              "basis": "derived",
+              "synthetic": false,
+              "source": {
+                "id": "rule:concentration@1",
+                "name": "Import concentration (v1)"
+              },
+              "period": {
+                "start": "2026-09-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-11-13T08:58:02.000Z"
+            }
+          },
+          {
+            "origin": "TW",
+            "value": {
+              "p10": 327,
+              "p50": 327,
+              "p90": 327,
+              "unit": "kg/month",
+              "confidence": 0.95,
+              "basis": "reported",
+              "synthetic": false,
+              "source": {
+                "id": "eurostat-comext",
+                "name": "Eurostat Comext (EU trade by CN8, monthly)"
+              },
+              "period": {
+                "start": "2026-09-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-11-13T08:58:02.000Z"
+            },
+            "share": {
+              "p10": 0.3562091503267974,
+              "p50": 0.3562091503267974,
+              "p90": 0.3562091503267974,
+              "unit": "share",
+              "confidence": 0.95,
+              "basis": "derived",
+              "synthetic": false,
+              "source": {
+                "id": "rule:concentration@1",
+                "name": "Import concentration (v1)"
+              },
+              "period": {
+                "start": "2026-09-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-11-13T08:58:02.000Z"
+            }
+          },
+          {
+            "origin": "CN",
+            "value": {
+              "p10": 14,
+              "p50": 14,
+              "p90": 14,
+              "unit": "kg/month",
+              "confidence": 0.95,
+              "basis": "reported",
+              "synthetic": false,
+              "source": {
+                "id": "eurostat-comext",
+                "name": "Eurostat Comext (EU trade by CN8, monthly)"
+              },
+              "period": {
+                "start": "2026-09-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-11-13T08:58:02.000Z"
+            },
+            "share": {
+              "p10": 0.015250544662309368,
+              "p50": 0.015250544662309368,
+              "p90": 0.015250544662309368,
+              "unit": "share",
+              "confidence": 0.95,
+              "basis": "derived",
+              "synthetic": false,
+              "source": {
+                "id": "rule:concentration@1",
+                "name": "Import concentration (v1)"
+              },
+              "period": {
+                "start": "2026-09-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-11-13T08:58:02.000Z"
+            }
+          },
+          {
+            "origin": "CA",
+            "value": {
+              "p10": 2,
+              "p50": 2,
+              "p90": 2,
+              "unit": "kg/month",
+              "confidence": 0.95,
+              "basis": "reported",
+              "synthetic": false,
+              "source": {
+                "id": "eurostat-comext",
+                "name": "Eurostat Comext (EU trade by CN8, monthly)"
+              },
+              "period": {
+                "start": "2026-09-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-11-13T08:58:02.000Z"
+            },
+            "share": {
+              "p10": 0.002178649237472767,
+              "p50": 0.002178649237472767,
+              "p90": 0.002178649237472767,
+              "unit": "share",
+              "confidence": 0.95,
+              "basis": "derived",
+              "synthetic": false,
+              "source": {
+                "id": "rule:concentration@1",
+                "name": "Import concentration (v1)"
+              },
+              "period": {
+                "start": "2026-09-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-11-13T08:58:02.000Z"
+            }
+          },
+          {
+            "origin": "US",
+            "value": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "kg/month",
+              "confidence": 0.95,
+              "basis": "reported",
+              "synthetic": false,
+              "source": {
+                "id": "eurostat-comext",
+                "name": "Eurostat Comext (EU trade by CN8, monthly)"
+              },
+              "period": {
+                "start": "2026-09-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-11-13T08:58:02.000Z"
+            },
+            "share": {
+              "p10": 0,
+              "p50": 0,
+              "p90": 0,
+              "unit": "share",
+              "confidence": 0.95,
+              "basis": "derived",
+              "synthetic": false,
+              "source": {
+                "id": "rule:concentration@1",
+                "name": "Import concentration (v1)"
+              },
+              "period": {
+                "start": "2026-09-01",
+                "end": "2026-09-30",
+                "fromSource": true
+              },
+              "receivedAt": "2026-11-13T08:58:02.000Z"
+            }
+          }
+        ]
+      },
+      "text": "{\"market\":\"DE\",\"material\":\"gallium\",\"month\":\"2026-09\",\"total\":{\"p10\":918,\"p50\":918,\"p90\":918,\"unit\":\"kg/month\",\"confidence\":0.95,\"basis\":\"derived\",\"synthetic\":false,\"source\":{\"id\":\"rule:concentration@1\",\"name\":\"Import concentration (v1)\"},\"period\":{\"start\":\"2026-09-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-11-13T08:58:02.000Z\"},\"top\":{\"origin\":\"RU\",\"share\":{\"p10\":0.6263616557734205,\"p50\":0.6263616557734205,\"p90\":0.6263616557734205,\"unit\":\"share\",\"confidence\":0.95,\"basis\":\"derived\",\"synthetic\":false,\"source\":{\"id\":\"rule:concentration@1\",\"name\":\"Import concentration (v1)\"},\"period\":{\"start\":\"2026-09-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-11-13T08:58:02.000Z\"}},\"hhi\":{\"p10\":5194.512082247569,\"p50\":5194.512082247569,\"p90\":5194.512082247569,\"unit\":\"HHI\",\"confidence\":0.95,\"basis\":\"derived\",\"synthetic\":false,\"source\":{\"id\":\"rule:concentration@1\",\"name\":\"Import concentration (v1)\"},\"period\":{\"start\":\"2026-09-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-11-13T08:58:02.000Z\"},\"by_origin\":[{\"origin\":\"RU\",\"value\":{\"p10\":575,\"p50\":575,\"p90\":575,\"unit\":\"kg/month\",\"confidence\":0.95,\"basis\":\"reported\",\"synthetic\":false,\"source\":{\"id\":\"eurostat-comext\",\"name\":\"Eurostat Comext (EU trade by CN8, monthly)\"},\"period\":{\"start\":\"2026-09-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-11-13T08:58:02.000Z\"},\"share\":{\"p10\":0.6263616557734205,\"p50\":0.6263616557734205,\"p90\":0.6263616557734205,\"unit\":\"share\",\"confidence\":0.95,\"basis\":\"derived\",\"synthetic\":false,\"source\":{\"id\":\"rule:concentration@1\",\"name\":\"Import concentration (v1)\"},\"period\":{\"start\":\"2026-09-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-11-13T08:58:02.000Z\"}},{\"origin\":\"TW\",\"value\":{\"p10\":327,\"p50\":327,\"p90\":327,\"unit\":\"kg/month\",\"confidence\":0.95,\"basis\":\"reported\",\"synthetic\":false,\"source\":{\"id\":\"eurostat-comext\",\"name\":\"Eurostat Comext (EU trade by CN8, monthly)\"},\"period\":{\"start\":\"2026-09-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-11-13T08:58:02.000Z\"},\"share\":{\"p10\":0.3562091503267974,\"p50\":0.3562091503267974,\"p90\":0.3562091503267974,\"unit\":\"share\",\"confidence\":0.95,\"basis\":\"derived\",\"synthetic\":false,\"source\":{\"id\":\"rule:concentration@1\",\"name\":\"Import concentration (v1)\"},\"period\":{\"start\":\"2026-09-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-11-13T08:58:02.000Z\"}},{\"origin\":\"CN\",\"value\":{\"p10\":14,\"p50\":14,\"p90\":14,\"unit\":\"kg/month\",\"confidence\":0.95,\"basis\":\"reported\",\"synthetic\":false,\"source\":{\"id\":\"eurostat-comext\",\"name\":\"Eurostat Comext (EU trade by CN8, monthly)\"},\"period\":{\"start\":\"2026-09-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-11-13T08:58:02.000Z\"},\"share\":{\"p10\":0.015250544662309368,\"p50\":0.015250544662309368,\"p90\":0.015250544662309368,\"unit\":\"share\",\"confidence\":0.95,\"basis\":\"derived\",\"synthetic\":false,\"source\":{\"id\":\"rule:concentration@1\",\"name\":\"Import concentration (v1)\"},\"period\":{\"start\":\"2026-09-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-11-13T08:58:02.000Z\"}},{\"origin\":\"CA\",\"value\":{\"p10\":2,\"p50\":2,\"p90\":2,\"unit\":\"kg/month\",\"confidence\":0.95,\"basis\":\"reported\",\"synthetic\":false,\"source\":{\"id\":\"eurostat-comext\",\"name\":\"Eurostat Comext (EU trade by CN8, monthly)\"},\"period\":{\"start\":\"2026-09-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-11-13T08:58:02.000Z\"},\"share\":{\"p10\":0.002178649237472767,\"p50\":0.002178649237472767,\"p90\":0.002178649237472767,\"unit\":\"share\",\"confidence\":0.95,\"basis\":\"derived\",\"synthetic\":false,\"source\":{\"id\":\"rule:concentration@1\",\"name\":\"Import concentration (v1)\"},\"period\":{\"start\":\"2026-09-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-11-13T08:58:02.000Z\"}},{\"origin\":\"US\",\"value\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"kg/month\",\"confidence\":0.95,\"basis\":\"reported\",\"synthetic\":false,\"source\":{\"id\":\"eurostat-comext\",\"name\":\"Eurostat Comext (EU trade by CN8, monthly)\"},\"period\":{\"start\":\"2026-09-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-11-13T08:58:02.000Z\"},\"share\":{\"p10\":0,\"p50\":0,\"p90\":0,\"unit\":\"share\",\"confidence\":0.95,\"basis\":\"derived\",\"synthetic\":false,\"source\":{\"id\":\"rule:concentration@1\",\"name\":\"Import concentration (v1)\"},\"period\":{\"start\":\"2026-09-01\",\"end\":\"2026-09-30\",\"fromSource\":true},\"receivedAt\":\"2026-11-13T08:58:02.000Z\"}}]}"
+    }
+  ]
+}

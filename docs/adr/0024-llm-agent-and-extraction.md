@@ -12,11 +12,13 @@ a number is the failure that matters most.
 
 ## Decisions
 
-1. **Model: Claude Opus 5.5 (`claude-opus-5-5`)** for the agent (effort `high`: it plans
-   several tool calls) and for extraction (effort `low`: a short structured task). The
-   API's server-side refusal fallback is on (`fallbacks: "default"`), so a declined request
-   is re-run on another model instead of failing. A cheaper model for bulk extraction is a
-   later choice, measured against the eval.
+1. **Model: Claude Sonnet 5.5 (`claude-sonnet-5-5`)** for the agent (effort `high`: it plans
+   several tool calls) and for extraction (effort `low`: a short structured task).
+   *Revised 2026-12-08 (Vova):* first Claude Opus 5.5; Sonnet 5.5 is built for tool-using
+   agent work at half the price, so the eval budget goes twice as far. The model is one
+   setting (`RESMAP_AGENT_MODEL`), so the eval can compare Opus on the same questions if
+   Sonnet falls short. The API's server-side refusal fallback is on (`fallbacks:
+   "default"`), so a declined request is re-run on another model instead of failing.
 
 2. **An MCP server, `apps/mcp`,** with the official MCP TypeScript SDK over stdio. Four
    read-only tools: exposure for a product, run a scenario, list substitutes, a request's
@@ -27,8 +29,11 @@ a number is the failure that matters most.
    not exist (SPEC C7). The same server works from any MCP client (Claude Desktop, Claude
    Code).
 
-3. **The agent loop runs in our process,** with the Anthropic TypeScript SDK's tool runner
-   on the Messages API, connected to the MCP server as an MCP client. *Rejected for now:*
+3. **The agent loop runs in our process,** on the Messages API with the Anthropic
+   TypeScript SDK, connected to the MCP server as an MCP client. *Revised in the build:* a
+   short loop of our own instead of the SDK's tool runner (beta), because the citation
+   check and its one retry sit inside the loop, and the replay tests record and replay at
+   exactly its two boundaries (the model call, the tool call). *Rejected for now:*
    Managed Agents, Anthropic's default for agents. Its tools would have to reach our API
    over the internet, and our calls must carry each analyst's own identity.
 
