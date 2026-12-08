@@ -15,7 +15,9 @@ travels along supply links and material steps, not through space, so a map would
 - **Every number is a Quantity on screen:** central value, range, confidence and basis
   always visible; a synthetic marking that cannot be missed; evidence one click away.
 - **Text before graphics:** flows as lists of bars with their values as text instead of a
-  Sankey diagram; every chart has a table view; state is never shown by colour alone.
+  Sankey diagram; the imports chart has a table view, and the scenario charts a text
+  alternative for the selected week, whose values the flow lists also show as text; state
+  is never shown by colour alone. (Table views for the scenario charts are a gap.)
 - **Hand-written SVG and CSS**, no chart or graph library: full control of accessibility
   and of what the marks mean; semantic HTML; keyboard paths through every view; axe in
   every e2e test.
