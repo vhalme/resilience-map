@@ -251,6 +251,12 @@ OpenTofu-compatible.
 
 ## Phase 8 - LLM: analyst agent and alerts
 
+Decisions: ADR 0024 (2026-12-08): Claude Opus 5.5 with the refusal fallback; MCP server
+over stdio with read-only tools under the analyst's token; the agent loop in our process
+(SDK tool runner); citations checked by code; evals deterministic per PR and live on
+main/nightly with cost recorded; Commission press releases as the news source.
+
+- [x] ADR 0024, SPEC C7 tools and answer structure (2026-12-08)
 - [ ] `apps/mcp`: MCP server with read-only, audited tools carrying provenance
 - [ ] Analyst agent answering scenario questions with citations; eval set in CI
 - [ ] C6 alerts: news extraction (event type, country, product) marked inferred; eval set

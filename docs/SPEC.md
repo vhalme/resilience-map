@@ -377,11 +377,21 @@ product, run a scenario, list substitutes, get a request's aggregate; each takes
 optional as-of date. An analyst agent answers questions such as "If China stops gallium
 exports, which EU sectors are hit first and who can cover the gap?" by calling the tools,
 and **cites the provenance** of every number it uses, including its range and confidence. Tool calls go through the API under the user's identity, so they are
-authorised and audited.
+authorised and audited (ADR 0024).
+
+- **Tools** (MCP, read-only): `import_exposure` (a market's imports by origin with
+  concentration), `run_shock_scenario` (runs and stores a scenario run for the analyst's
+  tenant, the only state the agent can create, audited like any run), `scenario_result`
+  (a stored run's sites, gaps and substitutes, summarised), `request_aggregate` (a request's
+  released total or why there is none). Every value is a Quantity with its provenance.
+- **Answers** come as text plus claims: each claim names the tool call and the field its
+  number came from. Code checks that every number in the text is a claim and every claim
+  matches its tool result; a failing answer is sent back once, then refused.
 
 Acceptance:
 - [ ] Every numeric claim in an agent answer maps to a tool result (checked by the eval).
-- [ ] The agent can't reach owner answers or write endpoints (no such tools exist).
+- [ ] The agent can't reach owner answers or endpoints that change data or requests (no
+      such tools exist); its only effect is a stored, audited scenario run.
 - [ ] Eval set of 10+ questions with expected tool calls and facts runs in CI.
 
 ### C8. Owner client (Electron)
