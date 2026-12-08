@@ -362,7 +362,8 @@ Acceptance:
 
 ### C6. Alerts (LLM extraction)
 
-*Draft 2026-12-08, for Vova's review (ADR 0024 decision 6).*
+*Accepted by Vova 2026-12-08 (ADR 0024 decision 6). Built 2026-12-08: the scenario prefill
+is offered for gallium export restrictions only, the events the engine can model.*
 
 Public news items about gallium are read by an LLM. It extracts the supply events they
 report, and code checks every extraction against the text before anything is stored. Each
@@ -424,14 +425,14 @@ figures).
 - Live, on main or nightly: about $0.10 a run.
 
 Acceptance:
-- [ ] Relevance is right on at least 19 of 20 items.
-- [ ] Events (type, country, product) reach an F1 of at least 0.9 against the labels.
-- [ ] Stated figures and dates are exactly right wherever they are labelled.
-- [ ] Not one stored event fails the quote check: an event whose quote is not in the text
+- [x] Relevance is right on at least 19 of 20 items.
+- [x] Events (type, country, product) reach an F1 of at least 0.9 against the labels.
+- [x] Stated figures and dates are exactly right wherever they are labelled.
+- [x] Not one stored event fails the quote check: an event whose quote is not in the text
       is dropped, never stored (test with an injected fabricated quote).
-- [ ] An event with no stated figure creates an alert and no observation (test).
-- [ ] Every alert and observation from a synthetic item is `synthetic` (test).
-- [ ] Open as scenario passes the origin and the remaining share to C2 (e2e test).
+- [x] An event with no stated figure creates an alert and no observation (test).
+- [x] Every alert and observation from a synthetic item is `synthetic` (test).
+- [x] Open as scenario passes the origin and the remaining share to C2 (e2e test).
 
 ### C7. Analyst agent (LLM, via MCP)
 

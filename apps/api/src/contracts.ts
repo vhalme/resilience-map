@@ -21,6 +21,7 @@ import {
   StartNodesQuery,
   StartNodesResponse,
   ScenarioResponse,
+  AlertsResponse,
 } from '@resmap/shared';
 import { z } from 'zod';
 import { Principal, type Access } from './auth/principal.ts';
@@ -131,6 +132,12 @@ export const routes = [
     access: ANALYST,
     querystring: EvidenceQuery,
     response: { 200: EvidenceResponse },
+  },
+  {
+    method: 'GET',
+    url: '/api/alerts',
+    access: ANALYST,
+    response: { 200: AlertsResponse },
   },
   {
     method: 'POST',

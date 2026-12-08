@@ -41,6 +41,7 @@ const reader: ObservationReader = {
   latestForMonth: () => Promise.resolve([]),
   observationsOf: () => Promise.resolve([]),
   startNodes: () => Promise.resolve([]),
+  alerts: () => Promise.resolve([]),
   materialLinks: () => Promise.resolve([]),
   countryGraph: () => Promise.resolve({ nodes: [], edges: [], foreign: [] }),
   latestCoveredMonths: () => Promise.resolve([]),

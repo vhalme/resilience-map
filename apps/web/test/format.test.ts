@@ -33,4 +33,10 @@ describe('quantity formatting', () => {
     const assumed = { ...q, period: { ...q.period, fromSource: false } };
     expect(formatPeriod(assumed)).toContain('assumed from the date received');
   });
+
+  it('shows a share as a percentage, not "0.4 share"', () => {
+    const share: Quantity = { ...q, p10: 0.4, p50: 0.4, p90: 0.4, unit: 'share' };
+    expect(formatCentral(share)).toBe('40%');
+    expect(describeRange({ ...share, p10: 0.3, p90: 0.5 })).toBe('40%, likely between 30% and 50%');
+  });
 });

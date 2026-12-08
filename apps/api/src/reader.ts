@@ -1,4 +1,11 @@
-import type { GraphEdge, GraphNode, Observation, ScenarioRun, TradeQuery } from '@resmap/db';
+import type {
+  AlertRow,
+  GraphEdge,
+  GraphNode,
+  Observation,
+  ScenarioRun,
+  TradeQuery,
+} from '@resmap/db';
 import type { ScenarioSource } from './scenario/service.ts';
 
 /** What the routes need from storage; the real one wraps @resmap/db, tests use a fake. */
@@ -30,6 +37,8 @@ export interface ObservationReader extends ScenarioSource {
   }): Promise<Observation[]>;
   observationsOf(q: { subjectId: string; field: string; asOf?: Date }): Promise<Observation[]>;
   startNodes(country: string): Promise<GraphNode[]>;
+  /** News alerts, newest first (SPEC C6) */
+  alerts(): Promise<AlertRow[]>;
   materialLinks(): Promise<{ from: string; to: string }[]>;
   /** Stores a run for the caller's tenant (ADR 0017) and audits it (ADR 0018) */
   insertScenarioRun(run: {

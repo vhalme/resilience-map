@@ -40,6 +40,23 @@ async function parse(res: Response): Promise<Scenario> {
   return parsed.data;
 }
 
+/**
+ * A prefill from an alert (SPEC C6): #/scenario?origin=CN&remaining=0.4&from=stated.
+ * Only the origin and the remaining share; everything else keeps its default.
+ */
+export function prefillFromHash(hash: string): { form: Form; from: 'stated' | 'assumed' } | null {
+  const m = /^#\/scenario\?(.*)$/.exec(hash);
+  if (!m) return null;
+  const q = new URLSearchParams(m[1]);
+  const origin = q.get('origin') ?? '';
+  const remaining = Number(q.get('remaining'));
+  if (!/^[A-Z]{2}$/.test(origin) || !(remaining >= 0 && remaining <= 1)) return null;
+  return {
+    form: { ...DEFAULT, origin, remaining },
+    from: q.get('from') === 'stated' ? 'stated' : 'assumed',
+  };
+}
+
 /** Reopens a stored run when the address names one (#/scenario/<id>). */
 function idFromHash(): string | null {
   const m = /^#\/scenario\/([0-9a-f-]{36})$/.exec(window.location.hash);
@@ -47,7 +64,8 @@ function idFromHash(): string | null {
 }
 
 export function ScenarioView() {
-  const [form, setForm] = useState<Form>(DEFAULT);
+  const [prefill] = useState(() => prefillFromHash(window.location.hash));
+  const [form, setForm] = useState<Form>(prefill?.form ?? DEFAULT);
   const [scenario, setScenario] = useState<Scenario | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -145,6 +163,16 @@ export function ScenarioView() {
         reproduced.
       </p>
 
+      {prefill && (
+        <p className={styles.lede} role="status">
+          Prefilled from an alert: supply from {countryName(prefill.form.origin)}, with{' '}
+          {prefill.from === 'stated'
+            ? `${Math.round(prefill.form.remaining * 100)}% still arriving, as the item states.`
+            : 'nothing arriving: the item states no share, so this assumes a full stop.'}{' '}
+          Change either before running.
+        </p>
+      )}
+
       <form
         className={styles.form}
         onSubmit={(e) => {
@@ -155,7 +183,7 @@ export function ScenarioView() {
         <label>
           Supply stops from{' '}
           <select value={form.origin} onChange={(e) => set('origin', e.target.value)}>
-            {['CN', 'RU', 'JP', 'TW', 'CA', 'US'].map((c) => (
+            {[...new Set(['CN', 'RU', 'JP', 'TW', 'CA', 'US', form.origin])].map((c) => (
               <option key={c} value={c}>
                 {countryName(c)}
               </option>
@@ -167,6 +195,9 @@ export function ScenarioView() {
           <select value={form.remaining} onChange={(e) => set('remaining', Number(e.target.value))}>
             <option value={0}>nothing (full stop)</option>
             <option value={0.5}>half</option>
+            {form.remaining !== 0 && form.remaining !== 0.5 && (
+              <option value={form.remaining}>{Math.round(form.remaining * 100)}%</option>
+            )}
           </select>
         </label>
         <label>

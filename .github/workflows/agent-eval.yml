@@ -70,10 +70,18 @@ jobs:
         run: |
           set -a; . ./.env; set +a
           pnpm --filter @resmap/mcp eval --budget 1.5
+      # The C6 extraction eval (SPEC C6): 20 labelled items, about $0.08
+      - name: Extract from the labelled news items
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        working-directory: ingest
+        run: uv run resmap-ingest news-eval --budget 0.3
       - if: always()
         uses: actions/upload-artifact@v7
         with:
           name: agent-eval-results
-          path: apps/mcp/eval/results/
+          path: |
+            apps/mcp/eval/results/
+            ingest/eval/news/recorded-*.json
       - if: failure()
         run: docker compose logs --no-color api | tail -200

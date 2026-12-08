@@ -1,0 +1,13 @@
+{
+  "id": "syn-02-ban",
+  "source": {
+    "id": "synthetic-news",
+    "name": "Synthetic news items (eval)",
+    "licence": null
+  },
+  "synthetic": true,
+  "title": "China bans gallium exports to the EU",
+  "published": "2026-05-15",
+  "url": null,
+  "text": "China has banned all exports of gallium to the European Union with effect from 15 May 2026, according to a notice published by the Ministry of Commerce."
+}

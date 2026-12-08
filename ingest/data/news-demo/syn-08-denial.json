@@ -1,0 +1,13 @@
+{
+  "id": "syn-08-denial",
+  "source": {
+    "id": "synthetic-news",
+    "name": "Synthetic news items (eval)",
+    "licence": null
+  },
+  "synthetic": true,
+  "title": "Ministry denies gallium curbs",
+  "published": "2026-04-22",
+  "url": null,
+  "text": "The Ministry of Commerce denied reports that China has restricted gallium exports. A spokesperson said no new measures on gallium had been adopted."
+}

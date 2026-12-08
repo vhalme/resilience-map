@@ -1,0 +1,13 @@
+{
+  "id": "syn-06-capacity",
+  "source": {
+    "id": "synthetic-news",
+    "name": "Synthetic news items (eval)",
+    "licence": null
+  },
+  "synthetic": true,
+  "title": "Kazakhstan to restart gallium extraction",
+  "published": "2026-09-02",
+  "url": null,
+  "text": "A producer in Kazakhstan announced it will restart gallium extraction from January 2027, with a capacity of 20 tonnes a year."
+}

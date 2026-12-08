@@ -278,3 +278,67 @@ def accept(item: NewsItem, x: Extraction) -> tuple[list[Event], list[tuple[Event
         problems = check(item, e)
         (dropped.append((e, problems)) if problems else kept.append(e))
     return kept, dropped
+
+
+# ---- Storage (migration 0012) ---------------------------------------------------------
+
+
+def store(conn: Any, item: NewsItem, alerts: list[Alert], model: str, received_at: datetime) -> int:
+    """Stores the item and its alerts in one transaction; a repeat of the same event from
+    the same item adds nothing. Returns the number of new alerts."""
+    from .db import APPEND, ensure_source
+
+    new = 0
+    with conn.transaction():
+        ensure_source(conn, item.source)
+        conn.execute(
+            """
+            INSERT INTO news_item
+              (id, source_id, title, url, published, text, synthetic, received_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING
+            """,
+            (
+                item.id,
+                item.source.id,
+                item.title,
+                item.url,
+                item.published,
+                item.text,
+                item.synthetic,
+                received_at,
+            ),
+        )
+        for a in alerts:
+            obs_id = None
+            for o in a.observations:
+                obs_id = conn.execute(APPEND, o.__dict__).fetchone()[0]
+            e = a.event
+            row = conn.execute(
+                """
+                INSERT INTO alert (item_id, type, country, product, effective_from, stated_share,
+                  stated_capacity_t, quote, confidence, period_from_source, synthetic, model,
+                  prompt_version, extracted_at, observation_id)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (item_id, type, country, product) DO NOTHING
+                RETURNING id
+                """,
+                (
+                    item.id,
+                    e.type,
+                    e.country,
+                    e.product,
+                    e.effective_from,
+                    e.stated_share,
+                    e.stated_capacity_t,
+                    e.quote,
+                    a.confidence,
+                    a.period_from_source,
+                    item.synthetic,
+                    model,
+                    PROMPT_VERSION,
+                    received_at,
+                    obs_id,
+                ),
+            ).fetchone()
+            new += row is not None
+    return new

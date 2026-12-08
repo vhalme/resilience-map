@@ -175,6 +175,43 @@ export interface AggregateTable {
   combined_at: Generated<Date>;
 }
 
+/** SPEC C6: a news item read for alerts (migration 0012) */
+export interface NewsItemTable {
+  id: string;
+  source_id: string;
+  title: string;
+  url: string | null;
+  published: string;
+  text: string;
+  synthetic: boolean;
+  received_at: Date;
+}
+
+/** SPEC C6: a supply event that passed the code checks; append-only */
+export interface AlertTable {
+  id: Generated<string>;
+  item_id: string;
+  type:
+    | 'export_restriction'
+    | 'export_restriction_lifted'
+    | 'production_outage'
+    | 'capacity_change'
+    | 'other';
+  country: string;
+  product: string;
+  effective_from: string | null;
+  stated_share: number | null;
+  stated_capacity_t: number | null;
+  quote: string;
+  confidence: number;
+  period_from_source: boolean;
+  synthetic: boolean;
+  model: string;
+  prompt_version: string;
+  extracted_at: Date;
+  observation_id: string | null;
+}
+
 export interface Database {
   source: SourceTable;
   observation: ObservationTable;
@@ -193,4 +230,6 @@ export interface Database {
   data_request: DataRequestTable;
   aggregation_result: AggregationResultTable;
   aggregate: AggregateTable;
+  news_item: NewsItemTable;
+  alert: AlertTable;
 }

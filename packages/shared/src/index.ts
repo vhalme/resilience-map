@@ -5,3 +5,4 @@ export * from './contracts/network.ts';
 export * from './contracts/scenario.ts';
 export * from './contracts/auth.ts';
 export * from './contracts/requests.ts';
+export * from './contracts/alerts.ts';

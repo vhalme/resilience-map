@@ -292,8 +292,11 @@ main/nightly with cost recorded; Commission press releases as the news source.
       dates exact, $0.075 (`resmap-ingest news-eval`); per PR the recording is re-scored
       through the checks. A perfect first score suggests the set is too easy: harder items
       next (2026-12-08)
-- [ ] C6 storage (`news_item`, `alert`), `resmap-ingest news <dir>`, the Alerts screen with
-      Open as scenario, e2e test
+- [x] C6 storage (migration 0012: `news_item`, append-only `alert`; a stated figure through
+      `append_observation()`), `resmap-ingest news <dir>`, `GET /api/alerts` (figures as
+      Quantities), the Alerts screen, Open as scenario (gallium export restrictions only),
+      e2e and axe tests; shares now read as percentages everywhere. Live: 6 demo items ->
+      4 alerts (the denial and the rare-earths speech gave none) (2026-12-08)
 
 ## Phase 9 - Polish
 

@@ -1,0 +1,13 @@
+{
+  "id": "syn-04-quota",
+  "source": {
+    "id": "synthetic-news",
+    "name": "Synthetic news items (eval)",
+    "licence": null
+  },
+  "synthetic": true,
+  "title": "Gallium exports capped",
+  "published": "2026-06-10",
+  "url": null,
+  "text": "From 1 July 2026, China will cap exports of gallium at 40% of the volume exported in 2025, the commerce ministry said on Wednesday."
+}

@@ -23,6 +23,7 @@ import { registerScenarioRoutes } from './routes/scenarios.ts';
 import { registerRequestRoutes } from './routes/requests.ts';
 import { registerAggregationRoutes } from './routes/aggregation.ts';
 import { registerOwnerRoutes } from './routes/owner.ts';
+import { registerAlertRoutes } from './routes/alerts.ts';
 import type { RequestKeys } from './requests/keys.ts';
 import type { RequestStore } from './requests/store.ts';
 
@@ -94,6 +95,7 @@ export function buildApp(
   registerRequestRoutes(app, requests);
   registerAggregationRoutes(app, requests);
   registerOwnerRoutes(app, requests.store);
+  registerAlertRoutes(app, reader);
 
   return app;
 }

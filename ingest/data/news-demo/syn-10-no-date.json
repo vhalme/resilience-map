@@ -1,0 +1,13 @@
+{
+  "id": "syn-10-no-date",
+  "source": {
+    "id": "synthetic-news",
+    "name": "Synthetic news items (eval)",
+    "licence": null
+  },
+  "synthetic": true,
+  "title": "Taiwan to license GaAs wafer exports",
+  "published": "2026-05-04",
+  "url": null,
+  "text": "Taiwan has introduced export licensing for gallium arsenide wafers, the economics ministry said, citing national security."
+}

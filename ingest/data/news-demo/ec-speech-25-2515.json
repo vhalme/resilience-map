@@ -1,0 +1,14 @@
+{
+  "id": "ec-speech-25-2515",
+  "source": {
+    "id": "ec-press",
+    "name": "European Commission, press releases",
+    "licence": "CC BY 4.0"
+  },
+  "synthetic": false,
+  "title": "Speech by President von der Leyen at the 2025 Berlin Global Dialogue",
+  "published": "2025-10-25",
+  "url": "https://ec.europa.eu/commission/presscorner/detail/en/speech_25_2515",
+  "text": "But I want to focus today on one acutely sensitive example which is playing out at this very moment. In recent weeks and months China has dramatically tightened export controls over rare earths and battery materials. At least to some extent, this is part of wider economic friction between China and the United States. But it has a big impact on us here in Europe. We all know how important rare earths are for our industry – whether for cars, semiconductors or military equipment. The decisions announced by the Chinese government on 9 October pose a significant risk. In essence, these actions would severely hamper other countries from developing a rare earths industry. This threatens the stability of global supply chains and will have a direct impact on European companies. If you consider that over 90% of our consumption of rare earth magnets come from imports from China, you see the risks here for Europe and its most strategic industrial sectors. From automotives to industrial motors, defence to aerospace, or AI chips to data centres. In the short term, we are focusing on finding solutions with our Chinese counterparts. But we are ready to use all of the instruments in our toolbox to respond if needed.",
+  "excerpt": "Verbatim excerpt (contiguous sentences) of the press release; extracted fields by Resilience Map."
+}

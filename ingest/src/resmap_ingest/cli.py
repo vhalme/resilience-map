@@ -40,6 +40,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Consented site stock from the corporate platform stand-in (SPEC C2a)",
     )
     pi.add_argument("--url", default=os.environ.get("PLATFORM_URL", "http://localhost:3400"))
+    nw = sub.add_parser(
+        "news", help="Read news items (JSON files) into alerts (SPEC C6); needs ANTHROPIC_API_KEY"
+    )
+    nw.add_argument("dir", type=Path, help="a folder of item files, one JSON object each")
+    nw.add_argument("--model", default=news.MODEL)
     ne = sub.add_parser(
         "news-eval", help="Live C6 extraction eval: 20 labelled items, records the outputs"
     )
@@ -54,6 +59,9 @@ def main(argv: list[str] | None = None) -> int:
     if not url:
         print("DATABASE_URL is not set", file=sys.stderr)
         return 2
+
+    if args.command == "news":
+        return run_news(url, args.dir, args.model)
 
     if args.command == "platform-inventory":
         key = os.environ.get("PLATFORM_API_KEY")
@@ -144,3 +152,32 @@ def run_news_eval(model: str, budget: float) -> int:
         print("  -", line)
     print(f"{model}: {rep.summary()}; ${news_eval.cost(model, usage):.3f}; recorded in {path.name}")
     return 0 if rep.passed else 1
+
+
+def run_news(url: str, folder: Path, model: str) -> int:
+    """Each item: extract, check, store. Dropped events are reported, never stored."""
+    import json
+    from datetime import UTC, datetime
+
+    import anthropic
+
+    client = anthropic.Anthropic()
+    files = sorted(folder.glob("*.json"))
+    stored = dropped = 0
+    with psycopg.connect(url) as conn:
+        for f in files:
+            item = news.item_from_json(json.loads(f.read_text()))
+            x, _ = news.extract(client, item, model)
+            if x is None:
+                print(f"  {item.id}: the model declined", file=sys.stderr)
+                continue
+            kept, out = news.accept(item, x)
+            now = datetime.now(UTC)
+            stored += news.store(
+                conn, item, [news.to_alert(item, e, now) for e in kept], model, now
+            )
+            for e, why in out:
+                dropped += 1
+                print(f"  {item.id}: dropped {e.type} {e.country}: {'; '.join(why)}")
+    print(f"news: {len(files)} items, {stored} new alerts, {dropped} events dropped")
+    return 0

@@ -132,6 +132,7 @@ const reader: ObservationReader = {
   latestForMonth: () => Promise.resolve([]),
   observationsOf: () => Promise.resolve([]),
   startNodes: () => Promise.resolve([]),
+  alerts: () => Promise.resolve([]),
   materialLinks: () => Promise.resolve([{ from: 'gallium', to: 'gaas_wafer' }]),
   countryGraph: () => Promise.resolve({ nodes, edges, foreign }),
   latestCoveredMonths: () => Promise.resolve(months),

@@ -11,6 +11,7 @@ import * as m0008 from './migrations/0008-data-requests.ts';
 import * as m0009 from './migrations/0009-aggregation.ts';
 import * as m0010 from './migrations/0010-external-observations.ts';
 import * as m0011 from './migrations/0011-owner-inbox.ts';
+import * as m0012 from './migrations/0012-news-alerts.ts';
 
 // Listed explicitly (not read from disk) so the set of migrations is reviewable and typed.
 const migrations: Record<string, Migration> = {
@@ -25,6 +26,7 @@ const migrations: Record<string, Migration> = {
   '0009-aggregation': m0009,
   '0010-external-observations': m0010,
   '0011-owner-inbox': m0011,
+  '0012-news-alerts': m0012,
 };
 
 export async function migrateToLatest(db: Kysely<unknown>): Promise<string[]> {
