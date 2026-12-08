@@ -27,12 +27,24 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U resmap_owner -d resmap"
           --health-interval 2s --health-timeout 3s --health-retries 30
+      # Aggregator A's own database (ADR 0020 decision 2), as in compose.yaml
+      aggregator-a-db:
+        image: postgres:17
+        env:
+          POSTGRES_USER: aggregator_a
+          POSTGRES_PASSWORD: aggregator_a_ci
+          POSTGRES_DB: aggregator_a
+        ports: ['5438:5432']
+        options: >-
+          --health-cmd "pg_isready -U aggregator_a -d aggregator_a"
+          --health-interval 2s --health-timeout 3s --health-retries 30
     env:
-      # CI-only credentials for a throwaway database
+      # CI-only credentials for throwaway databases
       DATABASE_URL_OWNER: postgres://resmap_owner:resmap_owner_ci@localhost:5432/resmap
       DATABASE_URL: postgres://resmap_api:resmap_api_ci@localhost:5432/resmap
       APP_DB_USER: resmap_api
       APP_DB_PASSWORD: resmap_api_ci
+      AGGREGATOR_A_DATABASE_URL: postgres://aggregator_a:aggregator_a_ci@localhost:5438/aggregator_a
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

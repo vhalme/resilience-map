@@ -99,6 +99,62 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
+  # Aggregator A (PROTOCOL.md, ADR 0020): its own Postgres on its own network, which neither
+  # the API nor aggregator B joins. The host port is for `pnpm test` and inspection only.
+  aggregator-a-db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${AGGREGATOR_A_DB_USER:-aggregator_a}
+      POSTGRES_PASSWORD: ${AGGREGATOR_A_DB_PASSWORD:-aggregator_a_local}
+      POSTGRES_DB: aggregator_a
+    networks: [aggregator-a]
+    ports:
+      - '${AGGREGATOR_A_DB_PORT:-5438}:5432'
+    volumes:
+      - aggregator-a-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d aggregator_a']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  aggregator-a:
+    build: { context: ., target: aggregator-a }
+    environment:
+      AGGREGATOR_A_DATABASE_URL: postgres://${AGGREGATOR_A_DB_USER:-aggregator_a}:${AGGREGATOR_A_DB_PASSWORD:-aggregator_a_local}@aggregator-a-db:5432/aggregator_a
+      HOST: 0.0.0.0
+      PORT: '3201'
+      API_URL: http://api:3000
+      # Tokens are issued for the public issuer (KC_HOSTNAME); the container asks Keycloak
+      # by its service name
+      OIDC_TOKEN_URL: http://keycloak:8080/realms/resmap/protocol/openid-connect/token
+      AGGREGATOR_A_CLIENT_ID: aggregator-a
+      AGGREGATOR_A_CLIENT_SECRET: ${AGGREGATOR_A_CLIENT_SECRET:-aggregator-a-local-secret}
+      POLL_MS: ${AGGREGATOR_POLL_MS:-10000}
+      # Pinned: whom A trusts (ADR 0020); generated with `pnpm keys:dev`
+      AGGREGATOR_LIST: ${AGGREGATOR_LIST:-}
+      GOVERNMENT_PUBLIC_KEYS: ${GOVERNMENT_PUBLIC_KEYS:-}
+      AGGREGATOR_A_HPKE_PRIVATE: ${AGGREGATOR_A_HPKE_PRIVATE:-}
+      AGGREGATOR_A_SIGN_SEED: ${AGGREGATOR_A_SIGN_SEED:-}
+      AGGREGATOR_A_PEER_PRIVATE: ${AGGREGATOR_A_PEER_PRIVATE:-}
+    networks: [default, aggregator-a]
+    ports:
+      - '${AGGREGATOR_A_PORT:-3201}:3201'
+    depends_on:
+      aggregator-a-db: { condition: service_healthy }
+      api: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3201/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   # Monitoring (ADR 0019): services -> collector -> Prometheus / Loki / Tempo -> Grafana.
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.166.0
@@ -155,7 +211,12 @@ services:
       - '${GRAFANA_PORT:-3300}:3000'
     depends_on: [prometheus, loki, tempo]
 
+networks:
+  default: {}
+  aggregator-a: {}
+
 volumes:
+  aggregator-a-data:
   pgdata:
   promdata:
   lokidata:

@@ -1,6 +1,7 @@
 import { Chacha20Poly1305 } from '@hpke/chacha20poly1305';
 import { CipherSuite, HkdfSha256 } from '@hpke/core';
 import { DhkemX25519HkdfSha256 } from '@hpke/dhkem-x25519';
+import { x25519 } from '@noble/curves/ed25519.js';
 
 /**
  * HPKE (RFC 9180) base mode, DHKEM(X25519, HKDF-SHA256) / HKDF-SHA256 / ChaCha20-Poly1305
@@ -29,6 +30,16 @@ export async function hpkeKeyPairFromIkm(ikm: Uint8Array): Promise<HpkeKeyPair> 
     public: bytes(await suite.kem.serializePublicKey(kp.publicKey)),
     private: bytes(await suite.kem.serializePrivateKey(kp.privateKey)),
   };
+}
+
+/**
+ * The public key of a serialized private key, so a service can check its configured key
+ * against the aggregator list before it starts. For DHKEM(X25519) the serialized private
+ * key is the raw X25519 scalar (RFC 9180 7.1.2), so this is X25519 with the base point.
+ */
+export function hpkePublicKeyOf(privateKey: Uint8Array): Uint8Array {
+  if (privateKey.length !== 32) throw new Error('X25519 private key must be 32 bytes');
+  return x25519.getPublicKey(privateKey);
 }
 
 export async function randomHpkeKeyPair(): Promise<HpkeKeyPair> {

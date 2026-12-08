@@ -207,13 +207,16 @@ In this order; the first failure rejects it with the code given:
 8. HPKE decryption succeeds: `decrypt_failed`.
 9. The share is below `p`: `share_out_of_range`.
 
-Then it stores the share, replacing any earlier submission from the same owner for the
-same request, and returns a receipt. Shares are uniformly random on their own; storing them
-reveals nothing about a value, but they are kept only until the result is computed.
+Then it stores the submission, replacing any earlier one from the same owner for the same
+request, and returns a receipt. A share alone is uniformly random and reveals nothing about
+a value; even so, an aggregator stores the HPKE ciphertext as received, not the decrypted
+share, so a copy of both aggregators' databases still reveals nothing without both private
+keys. Submissions are kept only until the result is computed.
 
-After the deadline: `sum` = the stored shares added mod p, `count` = number of owners, and
-`owners_mac` under the request's `K_AB`. The result is signed and posted to the API, then
-the shares are deleted.
+After the deadline: `sum` = the shares (decrypted now) added mod p, `count` = number of
+owners, and `owners_mac` under the request's `K_AB`. The signed result is stored and the
+submissions deleted in one transaction; the result is then posted to the API, and again
+each round until the API accepts it (202) or says it has it (409).
 
 ## 6. Combination (API)
 
@@ -231,9 +234,13 @@ Both aggregators serve the same interface to owners, over TLS in production:
 
 | Route | Party | Body | Responses |
 | --- | --- | --- | --- |
-| `POST /v1/submissions` | A, B | Submission | 200 Receipt; 422 `{ "code" }` (5.4) |
+| `POST /v1/submissions` | A, B | Submission | 200 Receipt; 422 `{ "code" }` (5.4); 400 `{ "code": "malformed" }` |
 | `POST /v1/enrolments` | B | Enrolment | 200 Certificate; 422 `{ "code": "enrolment_refused" }`; 429 |
-| `GET /v1/health` | A, B | | 200 |
+| `GET /v1/health` | A, B | | 200 `{ "status": "ok", "party" }`; 503 if its database is down |
+
+A body that is not a message of the right type, or that has fields beyond the ones listed
+in section 4, is `malformed`: a field the signer added but the aggregator dropped would
+make a genuine signature fail for no visible reason. Bodies are capped at 32 KiB.
 
 Aggregators call the API (ADR 0020 decision 1), with a client-credentials token whose
 principal has the role `aggregator`:

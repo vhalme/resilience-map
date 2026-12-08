@@ -10,7 +10,7 @@ root = pathlib.Path(__file__).resolve().parent.parent
 dockerfile = (root / "Dockerfile").read_text()
 missing = [
     str(m.relative_to(root))
-    for pattern in ("packages/*/package.json", "apps/*/package.json")
+    for pattern in ("packages/*/package.json", "apps/*/package.json", "services/*/package.json")
     for m in sorted(root.glob(pattern))
     if f"COPY {m.relative_to(root)} " not in dockerfile
 ]

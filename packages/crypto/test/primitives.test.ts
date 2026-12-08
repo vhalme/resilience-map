@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { canonical } from '../src/canonical.ts';
 import { base32, fromHex, hex, utf8 } from '../src/encoding.ts';
 import { fromBytes8, mod, P, randomElement, split, sum, toBytes8 } from '../src/field.ts';
-import { hpkeKeyPairFromIkm, open, seal } from '../src/hpke.ts';
+import { hpkeKeyPairFromIkm, hpkePublicKeyOf, open, randomHpkeKeyPair, seal } from '../src/hpke.ts';
 import { sign, signingKeyFromSeed, verify } from '../src/sign.ts';
 
 // The libraries do the cryptography; these tests check that we call them right, against the
@@ -41,6 +41,12 @@ describe('HPKE (RFC 9180, our suite, base mode)', () => {
     const kp = await hpkeKeyPairFromIkm(fromHex(tv.ikmR));
     expect(hex(kp.public)).toBe(tv.pkRm);
     expect(hex(kp.private)).toBe(tv.skRm);
+  });
+
+  it('recovers the RFC’s public key from its private key', async () => {
+    expect(hex(hpkePublicKeyOf(fromHex(tv.skRm)))).toBe(tv.pkRm);
+    const kp = await randomHpkeKeyPair();
+    expect(hpkePublicKeyOf(kp.private)).toEqual(kp.public);
   });
 
   it('seals the RFC’s first message to its ciphertext, and opens it', async () => {

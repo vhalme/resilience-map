@@ -63,6 +63,29 @@ module.exports = {
       to: { path: '(^|node_modules/)(pg|kysely)(/|$)' },
     },
     {
+      name: 'nothing-imports-services',
+      comment: 'Services run as separate parties; no app or package depends on one.',
+      severity: 'error',
+      from: { path: '^(apps|packages)/' },
+      to: { path: '^services/' },
+    },
+    {
+      name: 'aggregator-a-is-independent',
+      comment:
+        'Aggregator A is a separate party with its own database (ADR 0020): it shares only the protocol core, never the API, its database code or its contracts.',
+      severity: 'error',
+      from: { path: '^services/aggregator-a/' },
+      to: { path: '^(apps/|packages/(?!crypto/)|services/(?!aggregator-a/))' },
+    },
+    {
+      name: 'aggregator-a-storage-in-one-place',
+      comment:
+        'Only src/postgres (and the tests that inspect it) talk to its database; the protocol core sees the Store port.',
+      severity: 'error',
+      from: { path: '^services/aggregator-a/(?!src/postgres/|test/)' },
+      to: { path: '(^|node_modules/)(pg|kysely)(/|$)' },
+    },
+    {
       name: 'only-crypto-implements-crypto',
       comment: 'Crypto primitives come from well-known libraries, used only in packages/crypto.',
       severity: 'error',

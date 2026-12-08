@@ -1,0 +1,108 @@
+import { Kysely, PostgresDialect, sql, type ColumnType } from 'kysely';
+import { Migrator, type Migration } from 'kysely/migration';
+import pg from 'pg';
+
+/**
+ * Aggregator A's own database (ADR 0020 decision 2): nothing here is shared with the API or
+ * with aggregator B. Only this directory talks to Postgres (.dependency-cruiser.cjs).
+ */
+
+export interface TakenRequestTable {
+  request_id: string;
+  request: ColumnType<unknown, string, never>;
+  invitation: ColumnType<unknown, string, never>;
+  government_kid: string;
+  deadline: Date;
+  taken_at: Date;
+  result: ColumnType<unknown, never, string>;
+  closed_at: ColumnType<Date | null, never, Date>;
+  posted_at: ColumnType<Date | null, never, Date>;
+}
+
+export interface SubmissionTable {
+  request_id: string;
+  owner_id: string;
+  submission_id: string;
+  enc: string;
+  ct: string;
+  received_at: Date;
+}
+
+export interface AggregatorDatabase {
+  taken_request: TakenRequestTable;
+  submission: SubmissionTable;
+}
+
+/** `schema` puts every table in one schema: tests use a fresh one each run. */
+export function createDb(connectionString: string, schema?: string): Kysely<AggregatorDatabase> {
+  if (schema && !/^[a-z_][a-z0-9_]*$/.test(schema)) throw new Error(`bad schema: ${schema}`);
+  return new Kysely<AggregatorDatabase>({
+    dialect: new PostgresDialect({
+      pool: new pg.Pool({
+        connectionString,
+        max: 5,
+        ...(schema ? { options: `-c search_path=${schema}` } : {}),
+      }),
+    }),
+  });
+}
+
+export async function ping(db: Kysely<AggregatorDatabase>): Promise<void> {
+  await sql`SELECT 1`.execute(db);
+}
+
+const m0001: Migration = {
+  async up(db) {
+    await sql`
+      CREATE TABLE taken_request (
+        request_id     uuid PRIMARY KEY,
+        request        jsonb NOT NULL,
+        invitation     jsonb NOT NULL,
+        government_kid text NOT NULL,
+        deadline       timestamptz NOT NULL,
+        taken_at       timestamptz NOT NULL,
+        result         jsonb,
+        closed_at      timestamptz,
+        posted_at      timestamptz,
+        CHECK ((result IS NULL) = (closed_at IS NULL)),
+        CHECK (posted_at IS NULL OR closed_at IS NOT NULL)
+      )`.execute(db);
+    await sql`
+      COMMENT ON TABLE taken_request IS
+        'Requests this aggregator checked and took (PROTOCOL.md 5.2), and its signed result once computed'
+    `.execute(db);
+    await sql`
+      CREATE TABLE submission (
+        request_id    uuid NOT NULL REFERENCES taken_request ON DELETE CASCADE,
+        owner_id      text NOT NULL,
+        submission_id uuid NOT NULL,
+        enc           text NOT NULL,
+        ct            text NOT NULL,
+        received_at   timestamptz NOT NULL,
+        PRIMARY KEY (request_id, owner_id)
+      )`.execute(db);
+    await sql`
+      COMMENT ON TABLE submission IS
+        'The latest submission per owner, as the HPKE ciphertext of the share: decrypted only to compute the result, and deleted when it is (PROTOCOL.md 5.4)'
+    `.execute(db);
+  },
+};
+
+const migrations: Record<string, Migration> = { '0001-aggregator': m0001 };
+
+/**
+ * `schema` must be given when the tables live outside `public`: the migrator looks for its
+ * own bookkeeping table in any schema and would otherwise find the one in `public`.
+ */
+export async function migrateToLatest(
+  db: Kysely<AggregatorDatabase>,
+  schema?: string,
+): Promise<void> {
+  const migrator = new Migrator({
+    db,
+    provider: { getMigrations: () => Promise.resolve(migrations) },
+    ...(schema ? { migrationTableSchema: schema } : {}),
+  });
+  const { error } = await migrator.migrateToLatest();
+  if (error) throw error instanceof Error ? error : new Error(JSON.stringify(error));
+}

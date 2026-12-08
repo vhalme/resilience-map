@@ -102,8 +102,16 @@ request, pinned aggregator list), ADR 0007 accepted (Kotlin, Bouncy Castle).
       tests: no route returns individual answers. The combined total is a synthetic
       Quantity on the request (`aggregate`); turning it into an observation on the node
       group (SPEC C4) is still to do
-- [ ] aggregator-a (Node): own Postgres and network, polling, submissions, receipts,
-      result after the deadline, shares deleted; passes the vectors
+- [x] aggregator-a (Node, `services/aggregator-a`): own Postgres (`aggregator-a-db`,
+      host port 5438) on its own network; refuses to start with keys the list doesn't
+      name; polls with client credentials, takes requests that pass PROTOCOL.md 5.2;
+      `POST /v1/submissions` with receipts; stores the HPKE ciphertext, not the share;
+      after the deadline stores the signed result and deletes the submissions in one
+      transaction, then posts until the API has it. Passes the vectors on memory and
+      Postgres; storage test finds no value or share in the clear; race test (submission
+      vs close); dependency rules: imports only `packages/crypto`, only `src/postgres`
+      talks to its database (2026-12-08). Container in compose; the stack-level run waits
+      for the owner client
 - [ ] aggregator-b (Kotlin, Spring Boot, Gradle, Bouncy Castle): the same plus enrolment
       and certification, codes CLI, Flyway; passes the vectors; CI job
 - [ ] Compose: two aggregator databases on separate networks; reachability test;

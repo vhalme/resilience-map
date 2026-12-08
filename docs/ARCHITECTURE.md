@@ -18,7 +18,9 @@ apps/
   mcp/            Node MCP server exposing API endpoints as tools, plus the analyst agent
                   (LLM) that answers questions by calling them and citing provenance
 services/
-  aggregator-a/   Node + TypeScript. Receives encrypted shares for party A, sums per request
+  aggregator-a/   Node + TypeScript (Fastify, its own Postgres). Takes requests that pass
+                  PROTOCOL.md 5.2, keeps each owner's latest share encrypted, posts the
+                  signed sum after the deadline; imports only packages/crypto
   aggregator-b/   Kotlin + Spring Boot (Gradle). Same protocol, independent implementation,
                   "different operator" (ADR 0007)
   worker/         Node + TypeScript. Consumes outbox events (ADR 0008): recomputes derived

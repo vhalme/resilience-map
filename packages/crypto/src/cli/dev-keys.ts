@@ -9,7 +9,8 @@ import { kidOf, signingKeyFromSeed } from '../sign.ts';
  * Generates local development keys into .env (never committed) (PROTOCOL.md 3):
  * - one request-signing key per demo tenant (ADR 0005, decision 5);
  * - per aggregator: HPKE, signing and peer keys; B's certification key;
- * - AGGREGATOR_LIST, the public aggregator list everyone pins (ADR 0020, decision 6).
+ * - AGGREGATOR_LIST, the public aggregator list everyone pins (ADR 0020, decision 6);
+ * - GOVERNMENT_PUBLIC_KEYS, the tenants' public keys the aggregators pin.
  *
  * Adds only what is missing, so an existing .env keeps its keys; drops the pre-shared
  * AGGREGATOR_K_AB that `K_AB` derivation replaced. Production keys live in a KMS or HSM.
@@ -76,9 +77,32 @@ const list: AggregatorList = {
   certification: { pub: b64url(certification.public), kid: certification.kid },
 };
 // Rebuilt whenever a key it lists was added, so it always matches the keys
-if (!env.has('AGGREGATOR_LIST') || added.length > 0) {
+const listKeysAdded = added.length > 0;
+if (!env.has('AGGREGATOR_LIST') || listKeysAdded) {
   env.set('AGGREGATOR_LIST', JSON.stringify(list));
   if (!added.includes('AGGREGATOR_LIST')) added.push('AGGREGATOR_LIST');
+}
+
+// The tenants' public keys only, which the aggregators pin (PROTOCOL.md 3): they never get
+// a seed, so an aggregator cannot sign a request
+const tenants = JSON.parse(env.get('TENANT_SIGNING_KEYS')!) as Record<
+  string,
+  { organisation: string; seed: string }
+>;
+const governmentPublic = JSON.stringify(
+  Object.fromEntries(
+    Object.entries(tenants).map(([tenant, t]) => [
+      tenant,
+      {
+        organisation: t.organisation,
+        pub: b64url(signingKeyFromSeed(fromB64url(t.seed)).public),
+      },
+    ]),
+  ),
+);
+if (env.get('GOVERNMENT_PUBLIC_KEYS') !== governmentPublic) {
+  env.set('GOVERNMENT_PUBLIC_KEYS', governmentPublic);
+  added.push('GOVERNMENT_PUBLIC_KEYS');
 }
 
 const dropped = env.delete('AGGREGATOR_K_AB');
@@ -89,7 +113,10 @@ if (added.length === 0 && !dropped) {
   const managed = new Set([...added, 'AGGREGATOR_K_AB', 'AGGREGATOR_LIST']);
   const kept = text
     .split('\n')
-    .filter((line) => !managed.has(/^([A-Z0-9_]+)=/.exec(line)?.[1] ?? ''));
+    .filter((line) => !managed.has(/^([A-Z0-9_]+)=/.exec(line)?.[1] ?? ''))
+    .filter((line) => !line.startsWith('# Protocol keys'))
+    // no runs of blank lines where removed blocks were
+    .filter((line, i, all) => line !== '' || all[i - 1] !== '');
   while (kept.length && kept[kept.length - 1] === '') kept.pop();
   const quote = (v: string) => (v.startsWith('{') ? `'${v}'` : v);
   const lines = [...managed]
