@@ -97,7 +97,7 @@ Read `docs/PROTOCOL.md` first (it is the contract), then:
   time, graded by code.
 - `ingest/src/resmap_ingest/news.py` (extraction, checks, mapping to alerts) and
   `news_prompt.md`; `ingest/eval/news/items.json` (20 labelled items).
-- See it: `pnpm --filter @resmap/mcp ask "..."`; `pnpm --filter @resmap/mcp eval`
+- See it: `RESMAP_API_URL=http://localhost:3100 pnpm --filter @resmap/mcp ask "..."`; `RESMAP_API_URL=http://localhost:3100 pnpm --filter @resmap/mcp eval`
   (live, about $0.80); `cd ingest && uv run resmap-ingest news-eval` (about $0.08).
 - ADR 0024.
 - *Be ready for:* why check citations in code rather than with an LLM judge; why Sonnet

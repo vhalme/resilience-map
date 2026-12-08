@@ -55,8 +55,10 @@ China stops, nothing arriving, substitutes on. Run.
 - When: plant B and the unattributed buyers run short around week 9; plant A, the only
   site with **reported** stock (from the platform, with consent), around week 13, range
   10 to 15. The range is low and high stock runs, labelled as bounds, not probabilities.
-- How big: the gap peaks around 81 kg a week with substitutes against 212 without; Japan
-  and Russia ramp up from week 4; idle capacity only from week 26. Not closed.
+- How big: the gap peaks around 81 kg a week with substitutes against 212 without. Japan
+  and Russia ramp up from week 4 but cannot close it; only idle capacity restarting from
+  week 26 does, so the gallium sites recover in week 27 (on the default 52-week horizon).
+  Half a year short, even with every substitute.
 - Play the timeline. The run has an address: reopen it later, it is stored and audited.
 *Line:* the baseline is the last 12 months repeated, a stated assumption (ADR 0010); one
 6,110 kg shipment in March 2026 drives China's share of it, and I can show you.
@@ -77,7 +79,7 @@ scenario screen arrives prefilled with China at 40%.
 
 **6. The agent (30 s, terminal).**
 ```sh
-pnpm --filter @resmap/mcp ask "If China stops gallium exports, which German sites run short first, and can substitutes close the gap?"
+RESMAP_API_URL=http://localhost:3100 pnpm --filter @resmap/mcp ask "If China stops gallium exports, which German sites run short first, and can substitutes close the gap?"
 ```
 The answer cites every number; the sources list the tool call and field for each. *Line:*
 the citation check is code, not a prompt; an answer with one invented number is sent back

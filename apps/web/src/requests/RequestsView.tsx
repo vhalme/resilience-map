@@ -64,13 +64,13 @@ export function RequestsView() {
   const [sent, setSent] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState({
-    question: 'Gallium held in stock at your German sites',
+    question: 'GaAs wafers held in stock at your German sites',
     field: 'stock' as CreateDataRequest['field'],
     unit: 'kg' as CreateDataRequest['unit'],
     max_value: '100000',
-    k_min: '5',
+    k_min: '3',
     legal_basis: LEGAL_BASES[0] as CreateDataRequest['legal_basis'],
-    target_group: GROUPS[0]!.id,
+    target_group: 'group:DE:gaas_wafer',
     deadline: inTwoWeeks(),
   });
 
@@ -180,7 +180,9 @@ export function RequestsView() {
           />
         </label>
         <label>
-          Release only if at least <em>k</em> answer{' '}
+          <span>
+            Release only if at least <em>k</em> answer
+          </span>
           <input
             type="number"
             min={MIN_K}

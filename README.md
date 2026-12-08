@@ -92,8 +92,8 @@ The first tool call opens a browser to sign in as an analyst (`ana` / `ana-local
 ## Analyst agent and evals
 
 ```sh
-pnpm --filter @resmap/mcp ask "If China stops gallium exports, who runs short first?"
-pnpm --filter @resmap/mcp eval          # live agent eval, 11 questions, about $0.80
+RESMAP_API_URL=http://localhost:3100 pnpm --filter @resmap/mcp ask "If China stops gallium exports, who runs short first?"
+RESMAP_API_URL=http://localhost:3100 pnpm --filter @resmap/mcp eval          # live agent eval, 11 questions, about $0.80
 (cd ingest && uv run resmap-ingest news-eval)   # live extraction eval, 20 items, about $0.08
 ```
 
