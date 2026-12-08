@@ -42,7 +42,7 @@ the production answer is. Phase 5 builds the two aggregators on it.
    with no enrolment step (ADR 0005 decision 3).
 
 4. **Aggregator B is Kotlin with Spring Boot, using Bouncy Castle** for all cryptography.
-   See ADR 0007.
+   See ADR 0007. *Superseded by ADR 0021: B runs the same TypeScript service as A.*
 
 5. **The fingerprint key `K_AB` is derived per request, never sent.** Each aggregator has
    an X25519 "peer" key pair whose public half is on the aggregator list (decision 6). Both

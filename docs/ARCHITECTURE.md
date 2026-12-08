@@ -18,11 +18,14 @@ apps/
   mcp/            Node MCP server exposing API endpoints as tools, plus the analyst agent
                   (LLM) that answers questions by calling them and citing provenance
 services/
-  aggregator-a/   Node + TypeScript (Fastify, its own Postgres). Takes requests that pass
+  aggregator/     Node + TypeScript (Fastify, its own Postgres), deployed twice as A and B
+                  under separate operators (ADRs 0020, 0021). Takes requests that pass
                   PROTOCOL.md 5.2, keeps each owner's latest share encrypted, posts the
-                  signed sum after the deadline; imports only packages/crypto
-  aggregator-b/   Kotlin + Spring Boot (Gradle). Same protocol, independent implementation,
-                  "different operator" (ADR 0007)
+                  signed sum after the deadline; B also enrols and certifies owners.
+                  Imports only packages/crypto
+  platform/       Kotlin + Spring Boot (Gradle). Stand-in for the corporate supply-chain
+                  platform: synthetic site inventory readings with consent (ADR 0021),
+                  pulled by ingest
   worker/         Node + TypeScript. Consumes outbox events (ADR 0008): recomputes derived
                   values, refreshes live scenarios, sends notifications
 packages/
@@ -33,7 +36,7 @@ packages/
   db/             schema + migrations (Kysely or Drizzle), typed queries
 ingest/           Python (uv, DuckDB, pandas, pytest): BACI, Eurostat, USGS loaders (ADR 0006)
 protocol/
-  test-vectors/   JSON vectors shared by TS and Kotlin tests (the protocol contract)
+  test-vectors/   JSON vectors every aggregator deployment passes (the protocol contract)
 compose.yaml      local stack at the repo root (so `docker compose up` works from there):
                   postgres, migrate, api, web now; keycloak, aggregators, worker, mcp,
                   prometheus, grafana, loki, otel-collector as they land
@@ -57,7 +60,7 @@ public sources --ingest (Python)--> postgres (normalised, provenance)
                     |            ^
         signed request          sums + counts
                     v            |
-   owner-client (Electron)   aggregator-a (TS)     aggregator-b (Kotlin)
+   owner-client (Electron)   aggregator A (TS)     aggregator B (same, other operator)
    verify signature              ^                      ^
    split x = sA + sB mod p       | enc(sA)              | enc(sB)
    encrypt + sign ---------------+----------------------+
@@ -129,7 +132,7 @@ observation (append-only)  +  outbox row (event)
   in the owner client and their public keys registered via the API.
 - **Electron security**: contextIsolation on, nodeIntegration off, a narrow preload API;
   keys stored with the OS keychain (safeStorage); CSP; no remote content in the renderer.
-- **Observability**: OpenTelemetry SDK in all Node services and the Kotlin service
+- **Observability**: OpenTelemetry SDK in all Node services and the Kotlin platform stand-in
   (OTel Java agent), collector -> Prometheus (metrics), Loki (logs), Grafana (dashboards,
   alert rules: aggregator unreachable, count mismatch between A and B, ingest data older
   than N days, API error rate).

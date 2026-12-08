@@ -1,6 +1,6 @@
 # ADR 0007: Aggregator B in Kotlin (Spring Boot)
 
-Date: 2026-11-08 · Revised 2026-12-06 · Status: accepted (Vova, 2026-12-06)
+Date: 2026-11-08 · Revised 2026-12-06 · Status: superseded by ADR 0021 (2026-12-08): B runs the TypeScript aggregator; Kotlin moves to a corporate-platform stand-in
 
 ## Context
 The secret-sharing protocol (ADR 0005) needs two non-colluding aggregators. In a real

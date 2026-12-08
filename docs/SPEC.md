@@ -208,8 +208,8 @@ ADR 0005.
   **legal basis** (`voluntary`, `IMERA Art. 27 (emergency)`, ...), k minimum (default 5),
   deadline. The API signs it.
 - An owner organisation answers in the **Electron owner client** (C8): the value is split
-  into two secret shares on the company's machine and sent encrypted to aggregator A
-  (TypeScript) and aggregator B (Kotlin). Neither aggregator, nor the API, nor the analyst
+  into two secret shares on the company's machine and sent encrypted to aggregators A
+  and B (separate operators, ADRs 0020 and 0021). Neither aggregator, nor the API, nor the analyst
   ever sees an individual value.
 - After the deadline the API combines the two sums if both report the same contributor set
   and `count >= k`; otherwise "suppressed: too few contributors".
@@ -254,7 +254,7 @@ Acceptance:
   of contributors to an aggregate. The API writes each chain's latest hash to Loki every few
   minutes (anchors). A verifier command checks the hashes and the anchors.
 - Monitoring: OpenTelemetry traces and metrics from every service (incl. the Kotlin
-  aggregator), Prometheus, Loki, Grafana; dashboards and alert rules in git (aggregator
+  platform stand-in), Prometheus, Loki, Grafana; dashboards and alert rules in git (aggregator
   unreachable, A/B count mismatch, ingest staleness, error rate).
 
 Acceptance:

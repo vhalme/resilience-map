@@ -91,7 +91,8 @@ seals as the production answer); keyed contributor fingerprint shared by A and B
 ## Phase 5 - Aggregators (parallel sessions possible)
 
 Decisions: ADR 0020 (topology, separate databases, enrolment codes, `K_AB` derived per
-request, pinned aggregator list), ADR 0007 accepted (Kotlin, Bouncy Castle).
+request, pinned aggregator list); ADR 0021 (2026-12-08): B runs the same TypeScript
+service as A under another operator, superseding ADR 0007 (Kotlin B).
 
 - [x] Docs: ADR 0020, ADR 0007 accepted, PROTOCOL.md (aggregator list, `K_AB`,
       enrolment, checks 5.1-5.4, HTTP interface)
@@ -112,10 +113,26 @@ request, pinned aggregator list), ADR 0007 accepted (Kotlin, Bouncy Castle).
       vs close); dependency rules: imports only `packages/crypto`, only `src/postgres`
       talks to its database (2026-12-08). Container in compose; the stack-level run waits
       for the owner client
-- [ ] aggregator-b (Kotlin, Spring Boot, Gradle, Bouncy Castle): the same plus enrolment
-      and certification, codes CLI, Flyway; passes the vectors; CI job
+- [ ] aggregator B: `services/aggregator-a` becomes `services/aggregator`, deployed as A
+      and B (party, keys, database, network from configuration); B adds enrolment and
+      certification (PROTOCOL.md 5.3), a codes CLI, rate limiting
 - [ ] Compose: two aggregator databases on separate networks; reachability test;
       dashboards and alerts for the aggregators
+
+## Phase 5b - Corporate platform stand-in (Kotlin), site inventory
+
+Decisions: ADR 0021 (2026-12-08): reported data only, never derived; inventory first and
+only; pulled by ingest; a narrow contract translated on our side; only readings with
+consent for the deployment cross.
+
+- [ ] SPEC: inventory readings in C2 (reported stock replaces the bounds per site, ageing
+      trust, reading dates shown), the platform contract, the consent rule; Vova approves
+- [ ] `protocol/platform-api/v1.yaml` with example responses
+- [ ] `services/platform` (Kotlin, Spring Boot, Gradle Kotlin DSL, JUnit 5): deterministic
+      synthetic readings, bearer key, responses checked against the contract; CI job
+- [ ] `resmap-ingest platform-inventory`: site mapping we hold, source = reporting company,
+      platform as channel; drops and counts readings without consent (test)
+- [ ] Scenario and screens use the readings; which sites have reported stock is visible
 
 ## Phase 6 - Owner client (Electron)
 
@@ -178,3 +195,6 @@ request, pinned aggregator list), ADR 0007 accepted (Kotlin, Bouncy Castle).
 - 2026-11-27: substitution on real data (China stop, re-exports traced, 52 weeks): spare
   capacity in Japan and Russia cuts Germany's gallium gap from 212 to 81 kg/week from about
   week 12, but does not close it within a year; idle capacity restarts only from week 26.
+- 2026-12-08: Kotlin moved from aggregator B to a corporate-platform stand-in (ADR 0021):
+  A and B need independent operators, not languages. From the platform we take only site
+  inventory reported by its customers with consent, never its derived data.

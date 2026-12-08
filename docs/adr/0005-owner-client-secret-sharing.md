@@ -19,8 +19,8 @@ guarantee. The ad also lists Electron and cryptography.
    p = 2^61 - 1 (`x = s_A + s_B mod p`, `s_A` uniformly random), encrypts each share to one
    aggregator with **HPKE (RFC 9180)**, signs each submission with the organisation's
    Ed25519 key, and sends both.
-4. **Aggregator A (TypeScript, run by "the platform")** and **aggregator B (Kotlin, run by
-   "a statistical office")** each sum the shares they received. Neither learns any single
+4. **Aggregator A (run by "the platform")** and **aggregator B (run by "a statistical
+   office")**, the same TypeScript service under two operators (ADR 0021), each sum the shares they received. Neither learns any single
    value. Each publishes its sum, the contributor count and a keyed fingerprint of the
    contributor set, signed.
 5. The API combines the two sums only if count and fingerprint agree and count >= k, and

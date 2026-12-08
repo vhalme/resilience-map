@@ -85,7 +85,9 @@ Goal (Vova, 2026-11-08): **use every technology the ad names, each with a real j
 - **Electron** owner client (company side): local secret sharing, encryption, signing.
 - **Cryptography**: additive secret sharing to two aggregators, Ed25519, X25519 +
   XChaCha20-Poly1305, hash-chained audit log (ADR 0005, PROTOCOL.md).
-- **Kotlin** (Spring Boot) aggregator B, independent implementation (ADR 0007).
+- **Kotlin** (Spring Boot) stand-in for the corporate supply-chain platform: synthetic site
+  inventory, reported data only, consent per reading (ADR 0021). Aggregator B runs the
+  same TypeScript service as A, under another operator.
 - **Python** (uv, DuckDB) ingest (ADR 0006).
 - PostgreSQL; Keycloak (OIDC) for identity; OpenTelemetry, Prometheus, Grafana, Loki.
 - Docker Compose locally; **Helm on Kubernetes**; **Terraform** for kind and optionally

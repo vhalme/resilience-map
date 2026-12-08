@@ -1,8 +1,9 @@
 # Aggregation protocol, version 1
 
 The contract between the API, the owner client and the two aggregators (SPEC C4, ADRs 0005
-and 0020). Aggregator A (TypeScript) and aggregator B (Kotlin) are independent
-implementations of this document; both must pass `protocol/test-vectors/v1.json`.
+and 0020). Aggregators A and B run the same implementation (`services/aggregator`, ADR
+0021) under separate operators, keys and databases; it must pass
+`protocol/test-vectors/v1.json`.
 
 Roles and what each may learn:
 

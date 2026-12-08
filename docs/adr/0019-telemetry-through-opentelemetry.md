@@ -4,7 +4,7 @@ Date: 2026-12-06 · Status: accepted
 
 ## Context
 SPEC C5 asks for traces, metrics and logs from every service (the Node API now, the Node and
-Kotlin aggregators in Phase 5), stored in Prometheus, Loki and Grafana, with dashboards and
+Kotlin platform stand-in, ADR 0021), stored in Prometheus, Loki and Grafana, with dashboards and
 alert rules in git. Telemetry from a tool for government users must not carry tokens,
 authorization codes or session cookies. Audit anchors (ADR 0018) travel in the log stream.
 
