@@ -55,15 +55,17 @@ export interface AggregatorDatabase {
 /** `schema` puts every table in one schema: tests use a fresh one each run. */
 export function createDb(connectionString: string, schema?: string): Kysely<AggregatorDatabase> {
   if (schema && !/^[a-z_][a-z0-9_]*$/.test(schema)) throw new Error(`bad schema: ${schema}`);
-  return new Kysely<AggregatorDatabase>({
-    dialect: new PostgresDialect({
-      pool: new pg.Pool({
-        connectionString,
-        max: 5,
-        ...(schema ? { options: `-c search_path=${schema}` } : {}),
-      }),
-    }),
+  const pool = new pg.Pool({
+    connectionString,
+    max: 5,
+    ...(schema ? { options: `-c search_path=${schema}` } : {}),
   });
+  // An idle connection dying (database restart) is reported as an 'error' event, which
+  // would otherwise end the process; the pool reconnects on the next query
+  pool.on('error', (err) => {
+    console.warn(`idle database connection lost: ${err.message}`);
+  });
+  return new Kysely<AggregatorDatabase>({ dialect: new PostgresDialect({ pool }) });
 }
 
 export async function ping(db: Kysely<AggregatorDatabase>): Promise<void> {

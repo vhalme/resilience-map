@@ -3,7 +3,7 @@ import { b64url, hex, parseUint, toBytes8, type Request, type Result } from '@re
 import { sql, type Kysely } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Aggregator } from '../src/aggregator.ts';
-import type { AggregatorDatabase } from '../src/postgres/db.ts';
+import { createDb, type AggregatorDatabase } from '../src/postgres/db.ts';
 import { postgresStore } from '../src/postgres/store.ts';
 import type { Store } from '../src/store.ts';
 import { freshDb, pgUrl, silent } from './support/postgres.ts';
@@ -137,6 +137,22 @@ describe.skipIf(!pgUrl)('aggregator A closing races (Postgres)', () => {
       // Stored means it was in the sum; refused ('closed') means it was not
       expect(counted).toBe(stored === 'stored' ? 4 : 3);
       expect(await store.storeSubmission(id, sub('o5'))).toBe('closed');
+    }
+  });
+});
+
+describe.skipIf(!pgUrl)('aggregator database client (Postgres)', () => {
+  it('survives its idle connection being terminated, and reconnects', async () => {
+    const { db, drop } = await freshDb();
+    const other = createDb(pgUrl!);
+    try {
+      const { rows } = await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(db);
+      await sql`SELECT pg_terminate_backend(${rows[0]!.pid})`.execute(other);
+      await new Promise((r) => setTimeout(r, 200));
+      expect(await db.selectFrom('submission').selectAll().execute()).toEqual([]);
+    } finally {
+      await other.destroy();
+      await drop();
     }
   });
 });
