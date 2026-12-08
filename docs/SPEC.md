@@ -34,13 +34,12 @@ The scenario the PoC must run end to end:
    styled distinctly and labelled in the UI, whatever their confidence.
 6. **Aggregate-only for confidential owner data.** No single owner's confidential answer is
    ever returned by the API or stored outside the aggregators (C4).
-7. **Reproducible scenarios.** A scenario run stores its data snapshot (an as-of date and
-   rule versions), baseline months, engine version and assumptions, so it can be computed again
-   with the same result.
+7. **Reproducible scenarios.** A scenario run stores its as-of date, baseline months, engine
+   version, assumptions and result, so it can be reopened and computed again (ADR 0025).
 8. **History is kept.** Because observations keep their received date, the data as known on
    any past date can be rebuilt: briefings can be reproduced, and any later forecast can be
    tested only on what was known at the time.
-9. **Every query audited.** Who asked what, when, under which data snapshot, and which owner
+9. **Every query audited.** Who asked what, when, as of which date, and which owner
    requests contributed.
 
 ## 3. Capabilities
@@ -68,13 +67,13 @@ downstream steps (GaAs wafers, RF amplifiers), per §4.3.
   - the step count from the shocked material to each site.
 
 Acceptance:
-- [ ] For a chosen month, EU imports of gallium (CN 8112 92 89) by origin sum to the
+- [x] For a chosen month, EU imports of gallium (CN 8112 92 89) by origin sum to the
       total in the raw Comext file (test against the file).
 - [x] Concentration metrics computed and unit-tested on a fixture.
 - [ ] Market balance holds for every market and month (imports + output = draws by known
       sites + unattributed + change in stock); a market where known draws exceed supply is
       flagged (test).
-- [ ] Traversal covers 3 steps (gallium -> GaAs wafers -> RF amplifiers), downstream and
+- [x] Traversal covers 3 steps (gallium -> GaAs wafers -> RF amplifiers), downstream and
       upstream, with cycle detection (test on a fixture with a cycle).
 - [ ] Every value on screen opens an evidence panel: its observations, rule version,
       range, confidence, basis.
@@ -149,7 +148,7 @@ Acceptance:
   - pro rata gives every buyer of a market the same relative loss;
   - priority serves priority sectors in full before others get anything;
   - gallium content is conserved across steps (inputs = outputs + shortfalls).
-- [ ] A run is saved with snapshot, baseline months, engine version and assumptions; reopening
+- [ ] A run is saved with its as-of date, baseline months, engine version and assumptions; reopening
       it recomputes identical results (test).
 - [ ] The timeline marks which values are assumptions.
 
@@ -275,10 +274,10 @@ Input: the scenario from C2.
     restrictions on particular sources (e.g. sanctions).
 
 Acceptance:
-- [ ] Allocation is deterministic and tested on a fixture.
-- [ ] A source never gives out more than it has in a week, summed over all markets (test).
+- [x] Allocation is deterministic and tested on a fixture.
+- [x] A source never gives out more than it has in a week, summed over all markets (test).
 - [x] A site never uses substitute supply before its qualification delay has passed (test).
-- [ ] Time to Recover is computed per site, and coverage feeds the C2 gap curve ("with
+- [x] Time to Recover is computed per site, and coverage feeds the C2 gap curve ("with
       substitutes").
 
 ### C4. Ask the owners: confidential aggregate answers (synthetic owners)
@@ -315,7 +314,7 @@ Acceptance:
 - [x] Aggregators store no plaintext values (test reads their storage).
 - [x] Both aggregators pass the shared protocol test vectors.
 - [x] k suppression and the A/B contributor-set check are tested, including mismatches.
-- [ ] Unsigned or altered requests are refused by the owner client (test).
+- [x] Unsigned or altered requests are refused by the owner client (test).
 - [x] A correctly signed request naming an aggregator not on the pinned aggregator list is
       refused by the owner client and by both aggregators (test vector, ADR 0020).
       Aggregators done; the owner client follows in Phase 6.
@@ -510,33 +509,26 @@ Acceptance:
 
 ### C9. Evidence and derived values
 
-The pipeline from observations to the values every other capability uses (§4.5-4.6).
+The pipeline from observations to the values every other capability uses (§4.5-4.6). The
+PoC builds the evidence and derives values on read; snapshots and conflict rules are out of
+scope (ADR 0025).
 
 - **Observations** are appended only through `append_observation()`, which also writes the
   outbox event (ADR 0008). No update or delete.
-- **Rules** are code, one per field and level (country / site), versioned, with parameters
-  and test cases. Field types (flow / stock) decide how periods are split or sampled.
-- **Recompute:** a new observation triggers recompute of the values that depend on it,
-  through the outbox and the worker; a rule change triggers a batch recompute into a new
-  snapshot, keeping the old one.
+- **Rules** are code, versioned by id; every derived Quantity names its rule as its source
+  (e.g. `rule:concentration@1`). Field types (flow / stock) decide how periods are split
+  or sampled. One source per field in the PoC, so no conflict resolution.
+- **Derived on read:** values are computed when asked, from the observations known at the
+  as-of date. A scenario run stores its as-of date, engine version, assumptions and result.
 - **As of:** any view can be shown as known on a past date (observations received up to
-  then, through the rule versions of the time).
-- **Consistency checks** flag, never fix: a site shipping more than its capacity; known
-  draws exceeding a market's supply; supply after a closure date. A flag lowers the
-  confidence of the values involved.
-- **Calibration report:** for values whose outcome is later observed, coverage of the
-  P10-P90 range and accuracy by confidence band.
+  then, through today's rules).
 
 Acceptance:
 - [x] Direct inserts, updates and deletes on `observation` are refused (test against the
       database grants).
-- [ ] An observation and its outbox event are written together or not at all (test).
-- [ ] Each rule has test cases, including two agreeing sources, an old outlier and a
-      conflict.
+- [x] An observation and its outbox event are written together or not at all (test).
 - [x] An as-of query for a past date ignores observations received after it (test).
-- [ ] A rule change produces a new snapshot; values in the old snapshot are unchanged
-      (test).
-- [ ] Every derived value lists the observations and rule version it came from.
+- [x] Every derived value names the rule version it came from (its source id).
 
 ### C10. Forecasting: out of scope (ADR 0010)
 
@@ -665,20 +657,13 @@ rule_version(id, field, level, version, params_json, created_at)
 
 ### 4.6 Derived values
 
+Computed on read by versioned code, not stored (ADR 0025). Each is a Quantity whose source
+is its rule (`rule:<name>@<version>`). The market balance is computed the same way:
+
 ```
-snapshot(id, as_of, rule_set_json, created_at)
-    -- the data version: observations received up to as_of, run through these rule versions
-derived_value(snapshot_id, subject_kind, subject_id, field, material_id, month,
-              p10, p50, p90, unit, confidence, basis, status, synthetic,
-              rule_version_id, based_on_ids, computed_at)
-    -- one row per subject, field and month, as a monthly rate
-    -- status (edges): observed | inferred
-market_balance(snapshot_id, market_id, month,
-               imports, output, draws_known, stock_change, unattributed,
-               flag)                                     -- a view; all are Quantities
-    -- imports + output = draws_known + unattributed + stock_change
-    -- (exports are out of scope for the PoC)
-    -- flag: draws_known > imports + output (double counting, stale figure, bad match)
+market_balance(market, month): imports + output = draws_known + unattributed
+    -- (exports and stock change are out of scope for the PoC)
+    -- a negative unattributed remainder is shown, not hidden: known draws exceed supply
 ```
 
 ### 4.7 Forecasts
@@ -689,7 +674,7 @@ None in the PoC (ADR 0010).
 
 ```
 scenario(id, tenant, user_id, name, created_at)
-scenario_run(id, scenario_id, snapshot_id, baseline_months, engine_version,
+scenario_run(id, scenario_id, as_of, baseline_months, engine_version,
              assumptions_json, created_at)
     -- assumptions: shock (edges set to zero, from week, duration), sharing rule
     -- (pro_rata | priority), substitutes on/off, allocation rule (existing customers
@@ -702,7 +687,7 @@ scenario_site_summary(run_id, site_id, time_to_survive, time_to_recover)
     -- weeks; null time_to_recover = not recovered within the horizon
 ```
 
-A run is reproducible: snapshot, baseline months, engine version and assumptions are enough to
+A run is reproducible: as-of date, baseline months, engine version and assumptions are enough to
 compute it again.
 
 ### 4.9 Owner requests, identity and audit
@@ -792,7 +777,8 @@ Every screen:
 - a footer with source attributions.
 
 **Briefing export:** a one-page summary of a scenario run: assumptions, exposed sectors,
-timing, substitutes, with the range and source of every number, and the run's snapshot id.
+timing, substitutes, with the range and source of every number, and the run's id and as-of
+date.
 
 ## 6. Non-functional
 
@@ -821,6 +807,11 @@ timing, substitutes, with the range and source of every number, and the run's sn
 
 **Confidential aggregation**
 - Secure comparison (dominance rule) on shared data; TEE attestation.
+
+**Evidence pipeline** (ADR 0025)
+- Snapshots and stored derived values, batch recompute on a rule change, conflict rules
+  between sources, consistency flags, the calibration report, and lists of the input
+  observations on each derived value.
 
 **Model** (each a stated extension, not an oversight)
 - **Forecasting** (ADR 0010): the no-shock baseline repeats the last 12 months; no

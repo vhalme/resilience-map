@@ -35,6 +35,15 @@ describe('checking a request before showing it', () => {
     expect(check(tv.request, config, new Date('2026-12-21T00:00:00Z')).item.open).toBe(false);
   });
 
+  it('refuses a request whose signature was removed or emptied (SPEC C4)', () => {
+    const { signature: _dropped, ...unsigned } = tv.request;
+    for (const r of [unsigned, { ...unsigned, signature: '' }]) {
+      const { item, request } = check(r, config, BEFORE);
+      expect(item.refused).not.toBeNull();
+      expect(request).toBeNull();
+    }
+  });
+
   it('refuses what is not a request at all', () => {
     expect(check({ hello: 'world' }, config, BEFORE).item.refused).toMatch(/not a request/i);
   });

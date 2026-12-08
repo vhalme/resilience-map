@@ -51,6 +51,36 @@ describe.skipIf(!enabled)('evidence layer (Postgres)', () => {
     expect(events[0]?.topic).toBe('observation.appended');
   });
 
+  it('writes no observation when its outbox event fails (SPEC C9: together or not at all)', async () => {
+    const sid = subjectId();
+    const done = new Error('rolled back on purpose');
+    // DDL is transactional: the constraint exists only inside this transaction, which is
+    // always rolled back, so nothing outside the test sees it. What this proves: the
+    // outbox failure escapes append_observation() (it is not caught inside the function),
+    // so the one statement fails as a whole and its observation goes with it. A function
+    // that swallowed the error would return an id and commit a row with no event.
+    await expect(
+      owner.transaction().execute(async (trx) => {
+        await sql`
+          ALTER TABLE outbox ADD CONSTRAINT test_reject_event
+            CHECK (position(${sql.lit(sid)} in key) = 0) NOT VALID
+        `.execute(trx);
+        await sql`SAVEPOINT append`.execute(trx);
+        await expect(
+          appendObservation(trx, { ...FIXTURE_OBSERVATION, subjectId: sid }),
+        ).rejects.toThrow(/test_reject_event/);
+        await sql`ROLLBACK TO SAVEPOINT append`.execute(trx);
+        const rows = await trx
+          .selectFrom('observation')
+          .select('id')
+          .where('subject_id', '=', sid)
+          .execute();
+        expect(rows).toEqual([]);
+        throw done;
+      }),
+    ).rejects.toBe(done);
+  });
+
   it('writes neither row nor event when the observation is invalid', async () => {
     const sid = subjectId();
     await expect(

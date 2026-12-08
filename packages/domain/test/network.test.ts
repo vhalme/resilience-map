@@ -22,6 +22,53 @@ describe('reachable', () => {
   });
 });
 
+// SPEC C1: the three material steps, downstream and upstream, on a fixture with a cycle
+// (an amplifier maker's scrap recycled back into the gallium market).
+describe('traversal over gallium -> GaAs wafers -> RF amplifiers', () => {
+  const chain = [
+    { from: 'market:DE:gallium', to: 'site:wafers' },
+    { from: 'site:wafers', to: 'market:DE:gaas_wafer' },
+    { from: 'market:DE:gaas_wafer', to: 'site:amplifiers' },
+    { from: 'site:amplifiers', to: 'market:DE:rf_amplifier' },
+    { from: 'site:amplifiers', to: 'site:recycler' },
+    { from: 'site:recycler', to: 'market:DE:gallium' }, // closes the cycle
+  ];
+  const markets = (s: Set<string>) => [...s].filter((n) => n.startsWith('market:')).sort();
+
+  it('reaches all three steps downstream from gallium', () => {
+    expect(markets(reachable('market:DE:gallium', chain, 4))).toEqual([
+      'market:DE:gaas_wafer',
+      'market:DE:gallium',
+      'market:DE:rf_amplifier',
+    ]);
+  });
+
+  it('reaches gallium upstream from the amplifier market, along the chain itself', () => {
+    const noRecycling = chain.slice(0, 4); // without the cycle's shortcut
+    expect(reachable('market:DE:rf_amplifier', noRecycling, 3).has('market:DE:gallium')).toBe(
+      false,
+    );
+    expect(reachable('market:DE:rf_amplifier', noRecycling, 4).has('market:DE:gallium')).toBe(true);
+  });
+
+  it('terminates on the cycle and visits each node once, however many steps', () => {
+    expect(reachable('market:DE:gallium', chain, 50).size).toBe(6);
+  });
+
+  it('orders the three materials into stages even with the recycling link', () => {
+    const s = materialStages(
+      ['gallium', 'gaas_wafer', 'rf_amplifier'],
+      [
+        { from: 'gallium', to: 'gaas_wafer' },
+        { from: 'gaas_wafer', to: 'rf_amplifier' },
+        { from: 'rf_amplifier', to: 'gallium' },
+      ],
+    );
+    expect(Math.max(...s.values())).toBeLessThanOrEqual(2);
+    expect(s.get('gallium')).toBeLessThan(s.get('rf_amplifier')!);
+  });
+});
+
 describe('materialStages', () => {
   it('orders materials along input_to links', () => {
     const s = materialStages(

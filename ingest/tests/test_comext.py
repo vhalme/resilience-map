@@ -169,3 +169,39 @@ def test_coverage_records_a_loaded_month_even_without_flows():
     assert o.subject_id == "coverage:eurostat-comext:gallium"
     assert (o.p50, o.unit) == (0, "flows")
     assert (o.period_start, o.period_end) == (date(2026, 2, 1), date(2026, 2, 28))
+
+
+# SPEC C1: for a chosen month, EU imports by origin sum to the total in the raw file. The
+# expected figures are read from the file independently (csv, no DuckDB), in the real
+# Comext format: two statistical procedures, intra-EU rows, an export row, pooled scrap,
+# another month, and Eurostat's EL for Greece.
+MONTH_FIXTURE = Path(__file__).parent / "fixtures" / "comext_month.dat"
+EU27 = {
+    "AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "EL", "ES", "FI", "FR", "HR", "HU",
+    "IE", "IT", "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK",
+}  # fmt: skip
+
+
+def test_eu_imports_by_origin_sum_to_the_raw_file_for_a_month():
+    import csv
+    from collections import defaultdict
+
+    raw: dict[str, float] = defaultdict(float)
+    with MONTH_FIXTURE.open() as f:
+        for r in csv.DictReader(f):
+            if (
+                r["PRODUCT_NC"] == comext.GALLIUM_CN8
+                and r["FLOW"] == "1"
+                and r["PERIOD"] == "202603"
+                and r["PARTNER"] not in EU27
+            ):
+                raw[r["PARTNER"]] += float(r["QUANTITY_KG"])
+
+    loaded: dict[str, float] = defaultdict(float)
+    for o in comext.to_observations(comext.read_imports(MONTH_FIXTURE), PUBLISHED):
+        origin = o.subject_id.split(":")[1] if o.subject_kind == "edge" else None
+        if o.field == "volume" and o.period_start == date(2026, 3, 1) and origin not in EU27:
+            loaded[origin] += o.p50
+
+    assert dict(loaded) == dict(raw) == {"CN": 6, "RU": 575, "TW": 337, "JP": 12.5}
+    assert sum(loaded.values()) == sum(raw.values()) == 930.5

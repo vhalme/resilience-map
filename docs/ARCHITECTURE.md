@@ -89,16 +89,13 @@ observation (append-only)  +  outbox row (event)
   transaction. Neither can exist without the other. Direct inserts into `observation` are
   denied by grants.
 - **Outbox table:** `outbox(id, topic, key, payload_json, created_at, processed_at)`.
-  Topics: `observation.appended`, `snapshot.created`, `aggregate.combined`,
-  `scenario_run.completed`. `key` is the subject id, so events for one subject are handled
-  in order.
-- **Delivery is at least once**, so every consumer is idempotent: it records the event ids it
-  has handled and skips repeats.
-- **The worker** claims batches with `FOR UPDATE SKIP LOCKED`, so several workers can run
-  without double work. A Postgres job-queue library (graphile-worker or pg-boss, chosen in
-  Phase 0) may replace the hand-written polling.
-- **Behind one interface** (`publish` / `subscribe` in `packages/shared`): domain code never
-  knows how events travel.
+  The PoC writes one topic, `observation.appended`; `key` is the subject id, so events for
+  one subject can be handled in order.
+- **No consumer in the PoC** (ADR 0025): values are derived on read, so nothing needs
+  recomputing when an observation arrives. The outbox is there so a consumer can be added
+  without changing a single writer. When one is, delivery is at least once (consumers
+  record handled event ids and skip repeats), and a worker claims batches with
+  `FOR UPDATE SKIP LOCKED` so several can run without double work.
 - **Scale path: Kafka.** When volume needs it (continuous news feeds, ERP feeds from many
   owners, fan-out across services and tenants), a change-data-capture relay (Debezium's
   outbox router) streams the outbox table into Kafka topics, keyed the same way. Writers

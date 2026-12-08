@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allocate, simulate, type SimInput } from '../src/index.ts';
+import { allocate, customerShare, rampSchedule, simulate, type SimInput } from '../src/index.ts';
 
 /**
  * The acceptance criteria of SPEC C2, one test each, on a small invented network:
@@ -196,5 +196,84 @@ describe('substitution (SPEC C3)', () => {
 
   it('has no Time to Recover where there was no gap', () => {
     expect(simulate(base()).timeToRecover.plant).toBeNull();
+  });
+});
+
+// SPEC C3: allocation is deterministic, and a source never gives out more than it has.
+describe('allocation is deterministic (SPEC C3)', () => {
+  it('the same input gives the same result, and the input is not changed', () => {
+    const input = base({
+      shock: stopChina,
+      inflows: [
+        ...base().inflows,
+        {
+          id: 'sub',
+          to: 'ga',
+          weekly: 0,
+          substitute: true,
+          schedule: [0, 0, 60, 60, 60, 60, 60, 60, 60, 60],
+        },
+      ],
+      rule: 'priority',
+    });
+    const before = structuredClone(input);
+    expect(simulate(input)).toEqual(simulate(input));
+    expect(input).toEqual(before);
+  });
+});
+
+describe('a substitute source never gives out more than it has (SPEC C3)', () => {
+  // Russian spare capacity sold to three EU markets, plus one non-EU buyer that must not count
+  const trade = [
+    { origin: 'RU', destination: 'DE', kg: 575 },
+    { origin: 'RU', destination: 'FR', kg: 100 },
+    { origin: 'RU', destination: 'IT', kg: 25 },
+    { origin: 'RU', destination: 'US', kg: 400 },
+    { origin: 'TW', destination: 'DE', kg: 327 },
+    { origin: 'TW', destination: 'PL', kg: 73 },
+  ];
+  const destinations = ['DE', 'FR', 'IT', 'PL', 'ES'];
+
+  it('the shares of all EU markets add up to the whole source, never more', () => {
+    for (const sources of [['RU'], ['TW'], ['RU', 'TW']]) {
+      const total = destinations.reduce((a, d) => a + customerShare(trade, sources, d).share, 0);
+      expect(total).toBeCloseTo(1, 12);
+    }
+  });
+
+  it('so does the fallback for idle capacity with no EU customers (share of demand)', () => {
+    const total = destinations.reduce((a, d) => a + customerShare(trade, ['KZ'], d).share, 0);
+    expect(customerShare(trade, ['KZ'], 'DE').method).toBe('demand_share');
+    expect(total).toBeLessThanOrEqual(1 + 1e-12);
+  });
+
+  it('in any week, the ramp never exceeds the full weekly spare', () => {
+    for (const ramp of [0, 1, 8]) {
+      const weeks = rampSchedule(100, 4, ramp, 30);
+      expect(Math.max(...weeks)).toBeLessThanOrEqual(100);
+      expect(weeks.slice(0, 4).every((w) => w === 0)).toBe(true);
+    }
+  });
+
+  it('a market never draws more substitute supply than has arrived in it', () => {
+    const r = simulate(
+      base({
+        shock: stopChina,
+        inflows: [
+          ...base().inflows,
+          {
+            id: 'sub',
+            to: 'ga',
+            weekly: 0,
+            substitute: true,
+            schedule: [0, 0, 60, 60, 60, 60, 60, 60, 60, 60],
+          },
+        ],
+      }),
+    );
+    for (const w of r.weeks) {
+      const m = w.markets.ga!;
+      expect(m.substituteUsed).toBeLessThanOrEqual(m.substituteSupply + 1e-9);
+    }
   });
 });
