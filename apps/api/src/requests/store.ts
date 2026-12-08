@@ -13,6 +13,8 @@ export interface RequestStore {
   }): Promise<void>;
   get(id: string, tenant: string): Promise<DataRequestRow | undefined>;
   list(tenant: string): Promise<DataRequestRow[]>;
+  /** Requests inviting an organisation, across tenants: the request only (owners) */
+  forOwner(organisation: string): Promise<{ id: string; request: unknown }[]>;
   /** Requests not yet combined, across tenants (aggregators only) */
   openForAggregation(): Promise<OpenRequest[]>;
   recordResult(

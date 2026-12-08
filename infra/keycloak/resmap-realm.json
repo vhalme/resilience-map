@@ -142,6 +142,49 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "resmap-owner",
+      "name": "Owner client (Electron desktop app, ADR 0022): public, loopback redirect + PKCE (RFC 8252)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": false,
+      "redirectUris": ["http://127.0.0.1/*"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "organisation",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "organisation",
+            "claim.name": "organisation",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience resmap-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "resmap-api",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
   "users": [
@@ -213,6 +256,82 @@
       "enabled": true,
       "serviceAccountClientId": "aggregator-b",
       "realmRoles": ["aggregator"]
+    },
+    {
+      "username": "wafer-works",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "wafer-works@owners.example",
+      "firstName": "Demo Wafer Works",
+      "lastName": "Owner",
+      "attributes": {
+        "organisation": ["company:demo-wafer-works"]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "wafer-works-local",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["default-roles-resmap", "owner"]
+    },
+    {
+      "username": "radar",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "radar@owners.example",
+      "firstName": "Demo Radar Systems",
+      "lastName": "Owner",
+      "attributes": {
+        "organisation": ["company:demo-radar-systems"]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "radar-local",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["default-roles-resmap", "owner"]
+    },
+    {
+      "username": "telecom",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "telecom@owners.example",
+      "firstName": "Demo Telecom Devices",
+      "lastName": "Owner",
+      "attributes": {
+        "organisation": ["company:demo-telecom-devices"]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "telecom-local",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["default-roles-resmap", "owner"]
+    },
+    {
+      "username": "integrator",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "integrator@owners.example",
+      "firstName": "Demo Base Station Integrator",
+      "lastName": "Owner",
+      "attributes": {
+        "organisation": ["company:demo-base-station-integrator"]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "integrator-local",
+          "temporary": false
+        }
+      ],
+      "realmRoles": ["default-roles-resmap", "owner"]
     }
   ],
   "components": {

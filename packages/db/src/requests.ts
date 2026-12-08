@@ -114,3 +114,17 @@ export async function listDataRequests(
     ),
   );
 }
+
+/**
+ * Requests inviting an organisation, across tenants (SPEC C8, ADR 0022 decision 1): the
+ * signed request only, never who else was invited.
+ */
+export async function ownerRequests(
+  db: Kysely<Database>,
+  organisation: string,
+): Promise<{ id: string; request: unknown }[]> {
+  const rows = await sql<{ id: string; request: unknown }>`
+    SELECT id, request FROM owner_requests(${organisation})
+  `.execute(db);
+  return rows.rows;
+}

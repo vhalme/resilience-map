@@ -31,6 +31,7 @@ import {
   getDataRequest,
   listDataRequests,
   openAggregationRequests,
+  ownerRequests,
   recordAggregationResult,
 } from '@resmap/db';
 import { buildApp } from './app.ts';
@@ -112,6 +113,7 @@ const app = buildApp(
       get: (id, tenant) => getDataRequest(db, id, tenant),
       list: (tenant) => listDataRequests(db, tenant),
       openForAggregation: () => openAggregationRequests(db),
+      forOwner: (organisation) => ownerRequests(db, organisation),
       recordResult: (r, rules) => recordAggregationResult(db, r, rules),
     },
     // Without keys (not generated yet) request routes answer 503; everything else works.

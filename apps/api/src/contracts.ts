@@ -7,6 +7,7 @@ import {
   LogoutResponse,
   MarketParams,
   AggregationRequests,
+  OwnerInbox,
   DataRequestList,
   DataRequestParams,
   DataRequestResponse,
@@ -73,6 +74,8 @@ export const CallbackQuery = z.object({
 const ANALYST: Access = ['analyst', 'admin'];
 /** The aggregators' service accounts (ADR 0020 decision 1); no person has this role. */
 const AGGREGATOR: Access = ['aggregator'];
+/** A company's login in the owner client (ADR 0022 decision 2) */
+const OWNER: Access = ['owner'];
 
 /**
  * `access` says who may call each route (ADR 0016); the auth hook enforces it and the
@@ -169,6 +172,12 @@ export const routes = [
       404: ErrorResponse,
       503: ErrorResponse,
     },
+  },
+  {
+    method: 'GET',
+    url: '/api/owner/requests',
+    access: OWNER,
+    response: { 200: OwnerInbox, 403: ErrorResponse, 503: ErrorResponse },
   },
   {
     method: 'GET',

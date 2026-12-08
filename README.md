@@ -36,7 +36,9 @@ open http://localhost:8088
 
 Sign in with a fictional local account: `ana` / `ana-local` (analyst, demo economy
 ministry), `sam` / `sam-local` (analyst, demo stockpiling agency), `adam` / `adam-local`
-(admin, economy ministry). Each sees only their own body's scenario runs.
+(admin, economy ministry). Each sees only their own body's scenario runs. Owner logins for
+the owner client (one per synthetic company): `wafer-works`, `radar`, `telecom`,
+`integrator`, each with password `<name>-local`.
 
 | Address | What |
 | --- | --- |

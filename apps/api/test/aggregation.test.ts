@@ -66,6 +66,7 @@ function memoryStore(request: Request = tv.request) {
     insert: () => Promise.reject(new Error('not used')),
     get: (id, tenant) => Promise.resolve(id === row.id && tenant === row.tenant ? row : undefined),
     list: (tenant) => Promise.resolve(tenant === row.tenant ? [row] : []),
+    forOwner: () => Promise.reject(new Error('not used here')),
     openForAggregation: () =>
       Promise.resolve(
         row.aggregate

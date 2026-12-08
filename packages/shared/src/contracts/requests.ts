@@ -105,6 +105,16 @@ export const SignedInvitation = z.object({
 
 export const Party = z.enum(['A', 'B']);
 
+/**
+ * An owner's inbox (SPEC C8, ADR 0022 decision 1): signed requests inviting the caller's
+ * organisation. Never the invitation: an owner does not learn who else was asked. The
+ * owner client checks each request itself (PROTOCOL.md 5.1) before showing it.
+ */
+export const OwnerInbox = z.object({
+  organisation: z.string(),
+  items: z.array(z.object({ request: SignedRequest })),
+});
+
 export const AggregationRequests = z.object({
   items: z.array(
     z.object({

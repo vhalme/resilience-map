@@ -181,8 +181,13 @@ keychain, certified by B with a one-time code; everything that matters in the ma
 process; tests stubbed and full stack; synthetic owner generator.
 
 - [x] SPEC C8 rewritten, ADR 0022 (2026-12-08)
-- [ ] API: `owner` users in Keycloak (synthetic companies) and the public `owner-client`;
-      `GET /api/owner/requests` filtered to the caller's organisation; tests
+- [x] API: four `owner` users in Keycloak (one per synthetic company, `organisation` =
+      owner id) and the public client `resmap-owner` (loopback redirect, PKCE);
+      `GET /api/owner/requests` through `owner_requests()` (migration 0011): requests
+      inviting the caller's organisation, never the invitation. Tests in the API and
+      against Postgres; live: the desktop flow by hand (loopback on an arbitrary port, code
+      + verifier, no secret) gives radar's token, whose inbox holds the GaAs request
+      (2026-12-08)
 - [ ] `apps/owner-client` skeleton: Electron + React + Vite, security settings, preload
       API, login, key in safeStorage, enrolment with B; packaged build
 - [ ] Inbox (5.1 checks, legal basis, what will be published), answer (split, encrypt,

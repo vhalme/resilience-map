@@ -6,6 +6,7 @@ import {
   getDataRequest,
   insertDataRequest,
   listDataRequests,
+  ownerRequests,
   readChain,
   targetGroupOwners,
   type Database,
@@ -90,5 +91,31 @@ describe.skipIf(!enabled)('data requests (Postgres)', () => {
   it('requests are append-only for the app role', async () => {
     const r = sql`UPDATE data_request SET created_by = 'x'`.execute(app);
     await expect(r).rejects.toThrow(/permission denied/);
+  });
+
+  it('owner inbox: across tenants, only for invited organisations, never the invitation', async () => {
+    const id = randomUUID();
+    const late = randomUUID();
+    const deadline = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+    await insertDataRequest(app, {
+      id,
+      tenant: B,
+      createdBy: 'user-b',
+      request: { request_id: id, deadline: deadline(7) },
+      invitation: { owner_ids: [companies[0], companies[1]] },
+      audit: { requestId: id, invited: '2' },
+    });
+    // closed more than 30 days ago: out of the inbox
+    await insertDataRequest(app, {
+      id: late,
+      tenant: B,
+      createdBy: 'user-b',
+      request: { request_id: late, deadline: deadline(-31) },
+      invitation: { owner_ids: [companies[0]] },
+      audit: { requestId: late, invited: '1' },
+    });
+    const inbox = await ownerRequests(app, companies[0]!);
+    expect(inbox).toEqual([{ id, request: { request_id: id, deadline: expect.any(String) } }]);
+    expect(await ownerRequests(app, companies[2]!)).toEqual([]);
   });
 });

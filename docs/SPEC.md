@@ -417,7 +417,7 @@ codes from B and answers open requests with made-up values through the same prot
 so a demo reaches k answers.
 
 Acceptance:
-- [ ] The API's owner inbox returns only requests inviting the caller's organisation, and
+- [x] The API's owner inbox returns only requests inviting the caller's organisation, and
       never an invitation (tests).
 - [ ] The client refuses a request that fails PROTOCOL.md 5.1 (unsigned, altered, or naming
       an aggregator not on its list), on the protocol test vectors (test).
