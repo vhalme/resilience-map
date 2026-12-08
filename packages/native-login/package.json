@@ -1,0 +1,13 @@
+{
+  "name": "@resmap/native-login",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "OAuth 2.0 for native apps (RFC 8252): system browser, loopback listener, PKCE. Used by the owner client and the MCP server.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

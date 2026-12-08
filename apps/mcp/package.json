@@ -1,0 +1,20 @@
+{
+  "name": "@resmap/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MCP server: read-only, audited Resilience Map tools carrying provenance (SPEC C7, ADR 0024)",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@resmap/native-login": "workspace:*",
+    "@resmap/shared": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "tsx": "4.23.15"
+  }
+}

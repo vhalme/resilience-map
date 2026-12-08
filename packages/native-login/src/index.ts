@@ -2,21 +2,23 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 
 /**
- * Login as the organisation (ADR 0022 decision 2): OAuth 2.0 for native apps (RFC 8252).
+ * Login for desktop and command-line clients (ADR 0022 decision 2, ADR 0024 decision 2):
+ * OAuth 2.0 for native apps (RFC 8252).
  * The system browser does the login, so the app never sees the password; the code comes
  * back to a one-off listener on the loopback address, at a port the system picks; PKCE
  * (RFC 7636) binds it to this app, which as a public client has no secret to prove it.
  *
  * Plain Node with the browser opener and fetch passed in, so it is testable without
- * Electron.
+ * Electron. It says who signed in (the token's claims); what a client requires of that
+ * (an organisation for the owner client, a tenant for the MCP server) is the client's own
+ * check.
  */
 
-export interface Identity {
-  organisation: string;
+export interface Session {
+  /** The first access token's claims, as the identity provider issued them */
+  claims: Record<string, unknown>;
+  /** A display name: the name claim, the username, or the subject */
   name: string;
-}
-
-export interface Session extends Identity {
   /** A valid access token, refreshed when it is about to expire */
   accessToken(): Promise<string>;
 }
@@ -145,19 +147,12 @@ function sessionFrom(
   first: TokenResponse,
 ): Session {
   const claims = claimsOf(first.access_token);
-  const organisation = claims.organisation;
-  if (typeof organisation !== 'string' || !organisation)
-    throw new Error('this login belongs to no organisation');
   let current = first;
   let until = Date.now() + (first.expires_in - 30) * 1000;
+  const text = (v: unknown) => (typeof v === 'string' && v ? v : null);
   return {
-    organisation,
-    name:
-      typeof claims.name === 'string'
-        ? claims.name
-        : typeof claims.preferred_username === 'string'
-          ? claims.preferred_username
-          : organisation,
+    claims,
+    name: text(claims.name) ?? text(claims.preferred_username) ?? text(claims.sub) ?? 'unknown',
     async accessToken() {
       if (Date.now() < until) return current.access_token;
       if (!current.refresh_token) throw new Error('signed out: sign in again');

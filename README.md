@@ -64,6 +64,24 @@ The web app is then at http://localhost:8090 (more in `infra/terraform/envs/kind
 Give Docker at least 8 GB and stop the Compose stack first (`docker compose stop`): both on
 one laptop starve each other.
 
+## MCP server (analyst tools)
+
+Read-only, audited tools for any MCP client (ADR 0024). For Claude Code or Claude Desktop:
+
+```json
+{
+  "mcpServers": {
+    "resilience-map": {
+      "command": "pnpm",
+      "args": ["--dir", "<repo>/apps/mcp", "-s", "start"],
+      "env": { "RESMAP_API_URL": "http://localhost:3000" }
+    }
+  }
+}
+```
+
+The first tool call opens a browser to sign in as an analyst (`ana` / `ana-local`).
+
 ## Audit log
 
 Every scenario run and opening is written to a per-tenant hash chain; the API writes each

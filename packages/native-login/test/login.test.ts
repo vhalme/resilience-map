@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { claimsOf, login } from '../src/main/auth.ts';
+import { claimsOf, login } from '../src/index.ts';
 
 // ADR 0022 decision 2: login as the organisation through the system browser, a loopback
 // listener and PKCE (RFC 8252, RFC 7636). The "browser" here follows the redirect itself.
@@ -70,7 +70,7 @@ describe('login (RFC 8252 + PKCE)', () => {
     expect(form.get('client_secret')).toBeNull(); // a public client has none
     const challenge = createHash('sha256').update(form.get('code_verifier')!).digest('base64url');
     expect(challenge).toBe(q.get('code_challenge'));
-    expect([s.organisation, s.name]).toEqual([
+    expect([s.claims.organisation, s.name]).toEqual([
       'company:demo-radar-systems',
       'Demo Radar Systems Owner',
     ]);
@@ -117,10 +117,15 @@ describe('login (RFC 8252 + PKCE)', () => {
     expect(idp.seen.token).toEqual([]);
   });
 
-  it('refuses a login that belongs to no organisation', async () => {
+  it('returns the claims as issued, for the client to check', async () => {
     const idp = fakeIdp({ organisation: null });
-    await expect(
-      login({ issuer: ISSUER, clientId: 'c', openBrowser: browser(idp.seen), fetch: idp.fetch }),
-    ).rejects.toThrow(/no organisation/);
+    const s = await login({
+      issuer: ISSUER,
+      clientId: 'c',
+      openBrowser: browser(idp.seen),
+      fetch: idp.fetch,
+    });
+    expect(s.claims.organisation).toBeUndefined();
+    expect(s.name).toBe('Demo Radar Systems Owner');
   });
 });

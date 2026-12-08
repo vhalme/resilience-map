@@ -5,7 +5,7 @@ import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electr
 import type { Receipt, Request } from '@resmap/crypto';
 import { CHANNELS, type ReceiptView, type Result, type Status } from '../shared/api.ts';
 import { answer } from './answer.ts';
-import { login, type Session } from './auth.ts';
+import { login as nativeLogin } from '@resmap/native-login';
 import { ConfigFile, configFrom, configFromEnv, type OwnerConfig } from './config.ts';
 import { enrol } from './enrol.ts';
 import { fetchInbox } from './inbox.ts';
@@ -38,7 +38,21 @@ function loadConfig(): { config: OwnerConfig | null; error: string | null } {
 const { config, error: configError } = loadConfig();
 const keys = new KeyStore(join(app.getPath('userData'), 'keys'), safeStorage);
 const receipts = new ReceiptStore(join(app.getPath('userData'), 'receipts'));
+/** Signed in as an organisation: the owner client's login requires the claim (ADR 0022) */
+interface Session {
+  organisation: string;
+  name: string;
+  accessToken(): Promise<string>;
+}
 let signedIn: Session | null = null;
+
+async function login(p: Parameters<typeof nativeLogin>[0]): Promise<Session> {
+  const s = await nativeLogin(p);
+  const organisation = s.claims.organisation;
+  if (typeof organisation !== 'string' || !organisation)
+    throw new Error('this login belongs to no organisation');
+  return { organisation, name: s.name, accessToken: () => s.accessToken() };
+}
 /** Requests that passed every check at the last listing: the only ones answer() takes */
 let answerable = new Map<string, Request>();
 

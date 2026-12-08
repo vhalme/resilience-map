@@ -257,7 +257,14 @@ over stdio with read-only tools under the analyst's token; the agent loop in our
 main/nightly with cost recorded; Commission press releases as the news source.
 
 - [x] ADR 0024, SPEC C7 tools and answer structure (2026-12-08)
-- [ ] `apps/mcp`: MCP server with read-only, audited tools carrying provenance
+- [x] `apps/mcp`: MCP server over stdio (official SDK 1.32): `import_exposure`,
+      `run_shock_scenario`, `scenario_result`, `request_aggregate`, every number a Quantity
+      with provenance, scenario runs summarised (no week arrays); calls with the analyst's
+      token (RESMAP_API_TOKEN, or a browser login on the public client `resmap-mcp`); the
+      desktop login moved to `packages/native-login`, shared with the owner client; a
+      demo-only `eval-analysts` client for non-interactive evals. Tests through a real MCP
+      client and server; live as Ana over stdio: EU exposure, the China-stop run, her
+      requests (2026-12-08)
 - [ ] Analyst agent answering scenario questions with citations; eval set in CI
 - [ ] C6 alerts: news extraction (event type, country, product) marked inferred; eval set
 
