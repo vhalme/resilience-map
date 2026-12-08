@@ -197,7 +197,7 @@
     {
       "id": 4,
       "title": "Newest data received, days ago",
-      "description": "Age of the newest observation per source. Alert TradeDataStale for Comext above 45 days.",
+      "description": "Age of the newest observation per source, and of the newest platform inventory reading. Alerts: TradeDataStale (Comext, 45 days), PlatformReadingsStale (8 days).",
       "type": "stat",
       "gridPos": {
         "x": 12,
@@ -218,6 +218,17 @@
           },
           "expr": "(time() - max by (source) (resmap_data_latest_received_seconds)) / 86400",
           "legendFormat": "{{source}}",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(time() - max(resmap_platform_latest_received_seconds)) / 86400",
+          "legendFormat": "platform readings (synthetic)",
           "instant": true,
           "range": false
         }

@@ -97,3 +97,22 @@ export function stockBasis(
 /** Names of the sites whose stock in this run is a company's reported count (SPEC C2a) */
 export const reportedSites = (s: Scenario): string[] =>
   s.sites.filter((x) => x.initialStock?.kind === 'reported').map((x) => x.name);
+
+/**
+ * Time to Survive and Recover in words. Time to Survive's p50 is the central run; when only
+ * the low-stock run runs short, its p50 is the horizon, and saying "short from week 52"
+ * would read as a shortfall the central run never has.
+ */
+export function survivalText(site: SiteResult, horizon: number, stockKind?: string): string {
+  const tts = site.timeToSurvive;
+  const on = stockKind ? `; on ${stockKind} stock` : '';
+  if (!tts) return `No shortfall within ${horizon} weeks${on}`;
+  if (tts.p50 >= horizon)
+    return `No shortfall within ${horizon} weeks in the central run; with less stock, short from week ${tts.p10}${on}`;
+  const range = tts.p10 !== tts.p90 ? ` (range ${tts.p10}–${tts.p90})` : '';
+  const r = survival(site, horizon);
+  const after = r.recovered
+    ? `recovers in week ${site.timeToRecover!.p50}`
+    : `not recovered within ${horizon} weeks`;
+  return `Short from week ${tts.p50}${range}; ${after}${on}`;
+}

@@ -3,6 +3,7 @@ import {
   materialOrder,
   stockBasis,
   survival,
+  survivalText,
   usersOf,
   type Scenario,
 } from './model.ts';
@@ -20,16 +21,8 @@ export function SurvivalChart({ scenario, week }: { scenario: Scenario; week: nu
           <ul className={styles.survival}>
             {usersOf(scenario, material).map((u) => {
               const r = survival(u, horizon);
-              const tts = u.timeToSurvive;
-              const ttr = u.timeToRecover;
               const basis = stockBasis(u);
-              const text = !tts
-                ? `No shortfall within ${horizon} weeks`
-                : `Short from week ${tts.p50}${tts.p10 !== tts.p90 ? ` (range ${tts.p10}–${tts.p90})` : ''}; ${
-                    r.recovered
-                      ? `recovers in week ${ttr!.p50}`
-                      : `not recovered within ${horizon} weeks`
-                  }${basis ? `; on ${basis.kind} stock` : ''}`;
+              const text = survivalText(u, horizon, basis?.kind);
               return (
                 <li key={u.id}>
                   <span className={styles.barLabel}>

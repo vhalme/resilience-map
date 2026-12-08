@@ -64,6 +64,20 @@ export async function latestObservation(
 }
 
 /** Newest received date per source: how fresh each source's data is (monitoring). */
+/**
+ * When the newest reading arrived through the corporate platform (SPEC C2a), whoever
+ * reported it: readings are synthetic in the PoC, so the per-source freshness above, which
+ * skips synthetic data, does not see them. null before the first reading.
+ */
+export async function latestPlatformReading(db: Kysely<Database>): Promise<Date | null> {
+  const row = await db
+    .selectFrom('observation')
+    .select((eb) => eb.fn.max('received_at').as('latest'))
+    .where('external_id', 'like', 'platform:%')
+    .executeTakeFirst();
+  return row?.latest ? new Date(row.latest) : null;
+}
+
 export async function latestReceivedPerSource(
   db: Kysely<Database>,
 ): Promise<{ source: string; receivedAt: Date }[]> {

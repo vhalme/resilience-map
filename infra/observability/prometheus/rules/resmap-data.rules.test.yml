@@ -22,3 +22,19 @@ tests:
           - exp_labels: { severity: warning, source: eurostat-comext, service_name: resmap-api }
             exp_annotations:
               summary: No new Eurostat Comext data received for over 45 days.
+
+  # PlatformReadingsStale: weekly readings until day 14, then none; alert after 8 days more.
+  - interval: 4m
+    input_series:
+      - series: 'resmap_platform_latest_received_seconds{service_name="resmap-api"}'
+        values: '0x2519 604800x2520 1209600x7000'
+    alert_rule_test:
+      - eval_time: 20d
+        alertname: PlatformReadingsStale
+        exp_alerts: []
+      - eval_time: 23d
+        alertname: PlatformReadingsStale
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: No new inventory reading received from the corporate platform for over 8 days.

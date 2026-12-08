@@ -1,6 +1,6 @@
 import type { Quantity } from '@resmap/shared';
 import { describe, expect, it } from 'vitest';
-import { stockBasis, type SiteResult } from '../src/scenario/model.ts';
+import { stockBasis, survivalText, type SiteResult } from '../src/scenario/model.ts';
 
 // SPEC C2a: the screen says per site whether stock is reported or assumed, with the
 // reading's date, age and consent.
@@ -74,5 +74,27 @@ describe('stockBasis', () => {
 
   it('says nothing for runs saved before engine 2', () => {
     expect(stockBasis(site(undefined))).toBeNull();
+  });
+});
+
+describe('survivalText', () => {
+  const weeks = (p10: number, p50: number, p90: number) => q(p10, p50, p90, { unit: 'weeks' });
+  const s = (tts: Quantity | null, ttr: Quantity | null) =>
+    ({ timeToSurvive: tts, timeToRecover: ttr }) as SiteResult;
+
+  it('says when the central run runs short, its range, and recovery', () => {
+    expect(survivalText(s(weeks(10, 13, 15), weeks(27, 27, 27)), 52, 'reported')).toBe(
+      'Short from week 13 (range 10–15); recovers in week 27; on reported stock',
+    );
+  });
+
+  it('does not call a site short when only the low-stock run is', () => {
+    expect(survivalText(s(weeks(24, 52, 52), weeks(52, 52, 52)), 52, 'assumed')).toBe(
+      'No shortfall within 52 weeks in the central run; with less stock, short from week 24; on assumed stock',
+    );
+  });
+
+  it('says so when no run runs short', () => {
+    expect(survivalText(s(null, null), 52)).toBe('No shortfall within 52 weeks');
   });
 });

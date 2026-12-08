@@ -44,6 +44,16 @@ groups:
         annotations:
           summary: No new Eurostat Comext data received for over 45 days.
 
+      # The platform's customers count stock weekly (SPEC C2a). Nothing new for 8 days means
+      # the ingest is not running or the platform stopped sending; readings then age out of
+      # use after 13 weeks (rule stock/site@1), so a run quietly falls back to assumptions.
+      - alert: PlatformReadingsStale
+        expr: time() - max(resmap_platform_latest_received_seconds) > 8 * 86400
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: No new inventory reading received from the corporate platform for over 8 days.
+
   - name: resmap-aggregation
     rules:
       # One expression per aggregator, so the alert names which one (absent_over_time keeps

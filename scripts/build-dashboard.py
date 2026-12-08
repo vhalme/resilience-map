@@ -75,9 +75,12 @@ panels = [
           options={"colorMode": "value", "graphMode": "none"}),
     panel(4, "Newest data received, days ago", "stat", 12, 0, 6, 4,
           [q("(time() - max by (source) (resmap_data_latest_received_seconds)) / 86400", "{{source}}",
-             instant=True)],
-          unit="d", description="Age of the newest observation per source. Alert TradeDataStale "
-          "for Comext above 45 days.",
+             instant=True),
+           q("(time() - max(resmap_platform_latest_received_seconds)) / 86400",
+             "platform readings (synthetic)", ref="B", instant=True)],
+          unit="d", description="Age of the newest observation per source, and of the newest "
+          "platform inventory reading. Alerts: TradeDataStale (Comext, 45 days), "
+          "PlatformReadingsStale (8 days).",
           defaults={"decimals": 0, **thresholds((None, "green"), (35, "orange"), (45, "red"))},
           options={"colorMode": "value", "graphMode": "none", "textMode": "value_and_name"}),
     panel(5, "Aggregators", "stat", 18, 0, 6, 4,

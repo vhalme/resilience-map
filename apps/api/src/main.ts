@@ -25,6 +25,7 @@ import {
   deleteSession,
   auditHeads,
   latestReceivedPerSource,
+  latestPlatformReading,
   targetGroupOwners,
   insertDataRequest,
   getDataRequest,
@@ -35,7 +36,7 @@ import {
 import { buildApp } from './app.ts';
 import { startAnchoring } from './audit/anchors.ts';
 import { requestKeysFromEnv } from './requests/keys.ts';
-import { anchored, observeDataFreshness } from './telemetry/metrics.ts';
+import { anchored, observeDataFreshness, observePlatformFreshness } from './telemetry/metrics.ts';
 import { keycloakOidc } from './auth/oidc.ts';
 import { createTokenVerifier, remoteKeys } from './auth/tokens.ts';
 
@@ -128,6 +129,7 @@ const stopAnchoring = startAnchoring({
 
 // The data's own clock: newest received date per source (ingest staleness alert)
 observeDataFreshness(() => latestReceivedPerSource(db));
+observePlatformFreshness(() => latestPlatformReading(db));
 
 app.addHook('onClose', async () => {
   stopAnchoring();

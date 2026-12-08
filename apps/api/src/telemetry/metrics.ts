@@ -55,6 +55,23 @@ meter
   });
 
 /**
+ * Newest reading received through the corporate platform (ADR 0021): the platform is
+ * another organisation's system, so we watch what arrives from it, not its servers. The
+ * alert PlatformReadingsStale fires when the weekly feed stops.
+ */
+export function observePlatformFreshness(latest: () => Promise<Date | null>): void {
+  meter
+    .createObservableGauge('resmap.platform.latest_received', {
+      description: 'Unix time of the newest inventory reading received via the platform',
+      unit: 's',
+    })
+    .addCallback(async (r) => {
+      const at = await latest().catch(() => null);
+      if (at) r.observe(at.getTime() / 1000);
+    });
+}
+
+/**
  * Newest received date per source: the data's own clock. An alert fires when a monthly
  * source has not delivered for too long (ingest staleness).
  */

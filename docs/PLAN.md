@@ -166,8 +166,12 @@ consent for the deployment cross.
       reading was not used); Time to Survive says which it rests on; the assumptions list
       the rule and the sites with reported stock. Unit tests for the wording, Playwright +
       axe; checked live as ana (2026-12-08)
-- [ ] Known display flaw (from Phase 2): a site short only in the low run reads "Short
-      from week <horizon> (range 24–52)"; it should say the central run does not run short
+- [x] Display flaw (from Phase 2): a site short only in the low-stock run read "Short
+      from week 52 (range 24–52)"; it now says the central run has no shortfall and when
+      the low run does (tested helper) (2026-12-08)
+- [x] Monitoring the platform from our side, not its servers (another organisation's):
+      gauge of the newest reading received through it, alert PlatformReadingsStale after
+      8 days (promtool test), on the dashboard (2026-12-08)
 
 ## Phase 6 - Owner client (Electron)
 
