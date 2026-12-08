@@ -33,8 +33,8 @@ once it exists.
 
 4. **Main process holds everything that matters; the window holds nothing.** Keys,
    splitting, encryption, signing and every network call are in the main process. The
-   renderer gets a preload API of four functions (list requests, answer, enrol, receipts)
-   and sees neither keys nor shares. `contextIsolation` on, `nodeIntegration` and remote
+   renderer gets a preload API of a few named functions (status, sign in, enrol, list
+   requests, answer, receipts) and sees neither keys, tokens nor shares. `contextIsolation` on, `nodeIntegration` and remote
    content off, a strict CSP, navigation and new windows refused. A test captures every
    request the app sends and finds no plaintext value.
 

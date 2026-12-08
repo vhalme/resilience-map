@@ -15,6 +15,7 @@ COPY packages/domain/package.json packages/domain/
 COPY packages/crypto/package.json packages/crypto/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
+COPY apps/owner-client/package.json apps/owner-client/
 COPY services/aggregator/package.json services/aggregator/
 RUN pnpm install --frozen-lockfile --ignore-scripts
 

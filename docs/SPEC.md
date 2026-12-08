@@ -407,9 +407,10 @@ The desktop app a company installs to answer requests (ADR 0022).
   receipts (request id, party, time received) and keeps them. A new answer before the
   deadline replaces the old one, at both aggregators.
 - **Security:** keys, crypto and network in the main process only; the window gets a
-  preload API of four functions (list requests, answer, enrol, receipts); contextIsolation
-  on, nodeIntegration and remote content off, a strict CSP, navigation and new windows
-  refused.
+  preload API of named functions (status, sign in, enrol; then list requests, answer,
+  receipts); contextIsolation and the sandbox on, nodeIntegration and remote content off, a
+  CSP without network access (`connect-src 'none'`), navigation, new windows and
+  permissions refused.
 - Packaged builds for macOS (and Linux in CI).
 
 The **synthetic owner generator** (`pnpm owners:synthetic`) enrols synthetic owners with

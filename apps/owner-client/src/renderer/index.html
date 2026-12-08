@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- The window makes no network calls at all: connect-src 'none' (ADR 0022 decision 4).
+         Replaced by a looser policy only on the development server, for Vite's reloads. -->
+    <meta http-equiv="Content-Security-Policy" content="%CSP%" />
+    <title>Resilience Map: answer a request</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

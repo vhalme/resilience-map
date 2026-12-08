@@ -25,3 +25,6 @@ __pycache__/
 services/platform/build/
 services/platform/.gradle/
 services/platform/.kotlin/
+
+# Owner client build output (electron-vite, electron-builder)
+apps/owner-client/out/

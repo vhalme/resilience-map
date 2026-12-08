@@ -188,8 +188,17 @@ process; tests stubbed and full stack; synthetic owner generator.
       against Postgres; live: the desktop flow by hand (loopback on an arbitrary port, code
       + verifier, no secret) gives radar's token, whose inbox holds the GaAs request
       (2026-12-08)
-- [ ] `apps/owner-client` skeleton: Electron + React + Vite, security settings, preload
-      API, login, key in safeStorage, enrolment with B; packaged build
+- [x] `apps/owner-client` (Electron 45, electron-vite 6, electron-builder 26, React):
+      main process holds config, login (system browser, loopback listener, PKCE, refresh),
+      the key (safeStorage, never written in the clear) and enrolment with B (certificate
+      checked against the pinned list before it is kept); the window gets status, sign in
+      and enrol over a sandboxed preload, CSP without network. Fully bundled, so the
+      packaged app has no node_modules. Tests: 16 unit (login against a fake IdP, key
+      store, enrolment against a B stand-in that really certifies); Playwright on the
+      built and on the packaged app (no Node in the window, only the preload's functions,
+      network blocked, no new windows); `pnpm --filter @resmap/owner-client e2e:live`
+      against the stack: real Keycloak login and real enrolment at B (2026-12-08).
+      Unsigned macOS build (no Developer ID): signing and notarisation for a release
 - [ ] Inbox (5.1 checks, legal basis, what will be published), answer (split, encrypt,
       sign, send to A and B), receipts; the outgoing-payload test; Playwright on the app
 - [ ] Synthetic owner generator; `pnpm e2e:stack` on Compose; CI job

@@ -2,3 +2,11 @@ packages:
   - apps/*
   - packages/*
   - services/*
+
+# Packages allowed to run install scripts (pnpm 10 blocks them by default): Electron
+# downloads its binary on install (owner client, ADR 0022).
+onlyBuiltDependencies:
+  - electron
+# Windows installer tooling pulled in by electron-builder; we build for macOS and Linux only
+ignoredBuiltDependencies:
+  - electron-winstaller

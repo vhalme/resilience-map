@@ -63,6 +63,30 @@ module.exports = {
       to: { path: '(^|node_modules/)(pg|kysely)(/|$)' },
     },
     {
+      name: 'owner-window-holds-nothing',
+      comment:
+        'The owner client window gets answers through the preload API only (ADR 0022 decision 4): it never imports the main process, the protocol core, Electron or Node.',
+      severity: 'error',
+      from: { path: '^apps/owner-client/src/renderer/' },
+      to: {
+        path: '^(apps/owner-client/src/(main|preload)/|packages/)|(^|node_modules/)(electron)(/|$)',
+      },
+    },
+    {
+      name: 'owner-window-no-node',
+      severity: 'error',
+      from: { path: '^apps/owner-client/src/renderer/' },
+      to: { dependencyTypes: ['core'] },
+    },
+    {
+      name: 'owner-client-only-the-protocol',
+      comment:
+        'The owner client runs on a company machine: it uses the protocol core only, never the server-side database or domain code.',
+      severity: 'error',
+      from: { path: '^apps/owner-client/' },
+      to: { path: '^(packages/(db|domain|shared)/|apps/(?!owner-client/)|services/)' },
+    },
+    {
       name: 'nothing-imports-services',
       comment: 'Services run as separate parties; no app or package depends on one.',
       severity: 'error',

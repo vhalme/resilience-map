@@ -11,6 +11,8 @@ export default tseslint.config(
       '**/coverage/**',
       '**/playwright-report/**',
       '**/test-results/**',
+      // electron-vite output
+      'apps/owner-client/out/**',
       // Kotlin platform stand-in: Gradle output, not our JavaScript
       'services/platform/**',
     ],
@@ -32,6 +34,13 @@ export default tseslint.config(
   },
   {
     files: ['apps/web/**/*.{ts,tsx}'],
+    languageOptions: { globals: { ...globals.browser } },
+    plugins: { 'react-hooks': reactHooks },
+    rules: reactHooks.configs.recommended.rules,
+  },
+  {
+    // The owner client's window is a browser page: browser globals, React hooks rules
+    files: ['apps/owner-client/src/renderer/**/*.{ts,tsx}'],
     languageOptions: { globals: { ...globals.browser } },
     plugins: { 'react-hooks': reactHooks },
     rules: reactHooks.configs.recommended.rules,

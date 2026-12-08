@@ -1,0 +1,30 @@
+{
+  "name": "@resmap/owner-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Owner client: the desktop app a company uses to answer a ministry's request (SPEC C8, ADR 0022)",
+  "main": "out/main/index.js",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "package": "electron-vite build && electron-builder --dir",
+    "e2e": "electron-vite build && playwright test",
+    "e2e:live": "electron-vite build && OWNER_LIVE=1 playwright test e2e/live.spec.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@resmap/crypto": "workspace:*",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "8.4.0",
+    "zod": "4.6.7"
+  }
+}

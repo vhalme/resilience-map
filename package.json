@@ -14,7 +14,7 @@
     "typecheck": "pnpm -r --parallel typecheck",
     "arch": "depcruise apps packages services --config .dependency-cruiser.cjs",
     "test": "vitest run",
-    "e2e": "pnpm --filter @resmap/web e2e",
+    "e2e": "pnpm --filter @resmap/web e2e && pnpm --filter @resmap/owner-client e2e",
     "db:migrate": "pnpm --filter @resmap/db migrate",
     "seed": "pnpm --filter @resmap/db seed",
     "keys:dev": "pnpm --filter @resmap/crypto keys:dev",
