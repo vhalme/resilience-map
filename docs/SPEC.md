@@ -70,7 +70,7 @@ downstream steps (GaAs wafers, RF amplifiers), per §4.3.
 Acceptance:
 - [ ] For a chosen month, EU imports of gallium (CN 8112 92 89) by origin sum to the
       total in the raw Comext file (test against the file).
-- [ ] Concentration metrics computed and unit-tested on a fixture.
+- [x] Concentration metrics computed and unit-tested on a fixture.
 - [ ] Market balance holds for every market and month (imports + output = draws by known
       sites + unattributed + change in stock); a market where known draws exceed supply is
       flagged (test).
@@ -101,10 +101,10 @@ everywhere, and **reconciled with real data**:
   wafer market draws: radar 40%, telecom 35%; amplifier market draws: integrator 60%.
 
 Acceptance:
-- [ ] Re-running the generator changes nothing (idempotent).
+- [x] Re-running the generator changes nothing (idempotent).
 - [ ] Known draws on Germany's gallium market over the 12 months sum to 60% of its real
       imports over the same months (test against the database).
-- [ ] Every generated row and observation is `synthetic`; no generated name lacks "Demo".
+- [x] Every generated row and observation is `synthetic`; no generated name lacks "Demo".
 
 ### C2. Shock simulator: "if it fails tomorrow, when does it hit and how hard?"
 
@@ -142,7 +142,7 @@ Output:
 - per step: the gap curve with its band, with and without substitutes.
 
 Acceptance:
-- [ ] Simulation is a pure function and unit-tested:
+- [x] Simulation is a pure function and unit-tested:
   - zero shock gives zero gap;
   - a full shock with zero stock gives a gap equal to the lost inflow from week 0;
   - N weeks of stock delays a site's gap by exactly N weeks;
@@ -277,7 +277,7 @@ Input: the scenario from C2.
 Acceptance:
 - [ ] Allocation is deterministic and tested on a fixture.
 - [ ] A source never gives out more than it has in a week, summed over all markets (test).
-- [ ] A site never uses substitute supply before its qualification delay has passed (test).
+- [x] A site never uses substitute supply before its qualification delay has passed (test).
 - [ ] Time to Recover is computed per site, and coverage feeds the C2 gap curve ("with
       substitutes").
 
@@ -316,7 +316,7 @@ Acceptance:
 - [x] Both aggregators pass the shared protocol test vectors.
 - [x] k suppression and the A/B contributor-set check are tested, including mismatches.
 - [ ] Unsigned or altered requests are refused by the owner client (test).
-- [ ] A correctly signed request naming an aggregator not on the pinned aggregator list is
+- [x] A correctly signed request naming an aggregator not on the pinned aggregator list is
       refused by the owner client and by both aggregators (test vector, ADR 0020).
       Aggregators done; the owner client follows in Phase 6.
 - [x] Only owners certified by B count; B certifies only against a valid, unused one-time
@@ -454,8 +454,8 @@ authorised and audited (ADR 0024).
   matches its tool result; a failing answer is sent back once, then refused.
 
 Acceptance:
-- [ ] Every numeric claim in an agent answer maps to a tool result (checked by the eval).
-- [ ] The agent can't reach owner answers or endpoints that change data or requests (no
+- [x] Every numeric claim in an agent answer maps to a tool result (checked by the eval).
+- [x] The agent can't reach owner answers or endpoints that change data or requests (no
       such tools exist); its only effect is a stored, audited scenario run.
 - [ ] Eval set of 10+ questions with expected tool calls and facts runs in CI.
 
@@ -528,12 +528,12 @@ The pipeline from observations to the values every other capability uses (§4.5-
   P10-P90 range and accuracy by confidence band.
 
 Acceptance:
-- [ ] Direct inserts, updates and deletes on `observation` are refused (test against the
+- [x] Direct inserts, updates and deletes on `observation` are refused (test against the
       database grants).
 - [ ] An observation and its outbox event are written together or not at all (test).
 - [ ] Each rule has test cases, including two agreeing sources, an old outlier and a
       conflict.
-- [ ] An as-of query for a past date ignores observations received after it (test).
+- [x] An as-of query for a past date ignores observations received after it (test).
 - [ ] A rule change produces a new snapshot; values in the old snapshot are unchanged
       (test).
 - [ ] Every derived value lists the observations and rule version it came from.
