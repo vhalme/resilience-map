@@ -32,7 +32,7 @@ packages/
   shared/         Quantity-with-provenance, Confidence, API contracts (zod)
   domain/         pure TS: graph traversal, concentration, shock propagation, substitution
   crypto/         secret sharing, Ed25519, X25519 + XChaCha20-Poly1305, hash chain
-                  (libsodium or @noble/*), used by api, owner-client, aggregator-a
+                  (libsodium or @noble/*), used by api, owner-client, aggregator
   db/             schema + migrations (Kysely or Drizzle), typed queries
 ingest/           Python (uv, DuckDB, pandas, pytest): BACI, Eurostat, USGS loaders (ADR 0006)
 protocol/

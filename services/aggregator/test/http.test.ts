@@ -62,3 +62,61 @@ describe('aggregator A over HTTP', () => {
     expect((await app.inject('/v1/health')).statusCode).toBe(503);
   });
 });
+
+describe('enrolment over HTTP (B only)', () => {
+  const valid = tv.enrolment.cases.find((c) => c.valid)!.enrolment;
+  const forged = tv.enrolment.cases.find((c) => !c.valid)!.enrolment;
+  const NOW = new Date('2026-12-08T10:00:00.000Z');
+  let t = NOW.getTime();
+  const store = memoryStore();
+  const b = new Aggregator({ config: vectorConfig('B'), store, now: () => NOW, log: silent });
+  const app = buildHttp({
+    aggregator: b,
+    enrolmentLimit: { max: 3, windowMs: 60_000 },
+    now: () => t,
+  });
+  const enrol = (body: unknown) =>
+    app.inject({ method: 'POST', url: '/v1/enrolments', payload: body as object });
+
+  beforeAll(() =>
+    store.issueEnrolmentCode({
+      codeHash: tv.enrolment.code_hash,
+      ownerId: valid.owner_id,
+      issuedAt: NOW,
+      expiresAt: new Date(NOW.getTime() + 86_400_000),
+    }),
+  );
+  afterAll(() => app.close());
+
+  it('answers every failure the same way, and a valid enrolment with a certificate', async () => {
+    for (const body of [forged, { hello: 'world' }]) {
+      const res = await enrol(body);
+      expect(res.statusCode).toBe(422);
+      expect(res.json()).toEqual({ code: 'enrolment_refused' });
+    }
+    const ok = await enrol(valid);
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toMatchObject({ type: 'certificate', owner_id: valid.owner_id });
+  });
+
+  it('limits attempts per address, and lets them through again after the window', async () => {
+    expect((await enrol(forged)).statusCode).toBe(429); // the fourth in this window
+    t += 60_000;
+    expect((await enrol(forged)).statusCode).toBe(422);
+  });
+
+  it('A has no enrolment route', async () => {
+    const a = buildHttp({
+      aggregator: new Aggregator({
+        config: vectorConfig('A'),
+        store: memoryStore(),
+        now: () => NOW,
+        log: silent,
+      }),
+    });
+    expect(
+      (await a.inject({ method: 'POST', url: '/v1/enrolments', payload: valid })).statusCode,
+    ).toBe(404);
+    await a.close();
+  });
+});

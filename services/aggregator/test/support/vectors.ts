@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type {
   AggregatorList,
+  Enrolment,
   Invitation,
   Party,
   Request,
@@ -17,6 +18,7 @@ export const tv = JSON.parse(
 ) as {
   keys: {
     government: { seed: string; public: string; kid: string };
+    certification: { seed: string; public: string; kid: string };
     aggregators: Record<
       Party,
       {
@@ -50,6 +52,11 @@ export const tv = JSON.parse(
     shares: Record<Party, { label: string; share: string }[]>;
     results: Record<Party, Result>;
   };
+  enrolment: {
+    code: string;
+    code_hash: string;
+    cases: { name: string; enrolment: Enrolment; valid: boolean }[];
+  };
   negative: {
     name: string;
     party: Party;
@@ -59,7 +66,7 @@ export const tv = JSON.parse(
   }[];
 };
 
-/** The vectors' A computes its result at this time (`computed_at` of the expected result). */
+/** The vectors' A and B compute their results at this time (`computed_at`). */
 export const CLOSE_AT = new Date(tv.expected.results.A.computed_at);
 
 export const vectorEnv = (party: Party = 'A'): NodeJS.ProcessEnv => ({
@@ -73,6 +80,8 @@ export const vectorEnv = (party: Party = 'A'): NodeJS.ProcessEnv => ({
   [`AGGREGATOR_${party}_HPKE_PRIVATE`]: tv.keys.aggregators[party].hpke_private,
   [`AGGREGATOR_${party}_SIGN_SEED`]: tv.keys.aggregators[party].sign_seed,
   [`AGGREGATOR_${party}_PEER_PRIVATE`]: tv.keys.aggregators[party].peer_private,
+  ...(party === 'B' ? { CERTIFICATION_SEED: tv.keys.certification.seed } : {}),
 });
 
-export const vectorConfig = (): AggregatorConfig => configFromEnv(vectorEnv('A'), 'A');
+export const vectorConfig = (party: Party = 'A'): AggregatorConfig =>
+  configFromEnv(vectorEnv(party), party);

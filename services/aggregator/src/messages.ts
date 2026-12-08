@@ -1,6 +1,7 @@
 import type {
   AggregatorList,
   Certificate,
+  Enrolment,
   Invitation,
   Request,
   Result,
@@ -9,7 +10,7 @@ import type {
 import { z } from 'zod';
 
 /**
- * Shapes of the messages aggregator A reads (PROTOCOL.md 3-4). Shape only: whether a
+ * Shapes of the messages an aggregator reads (PROTOCOL.md 3-4). Shape only: whether a
  * message is genuine is decided by its signature, in @resmap/crypto. Objects are strict,
  * because a field the signer added but we dropped would make a genuine signature fail
  * for a reason nobody could see.
@@ -78,6 +79,17 @@ export const SubmissionSchema = z.strictObject({
   certificate: CertificateSchema,
   signature: b64(),
 }) satisfies z.ZodType<Submission>;
+
+export const EnrolmentSchema = z.strictObject({
+  type: z.literal('enrolment'),
+  v: z.literal('1'),
+  owner_id: str(128),
+  owner_pub: b64(),
+  owner_kid: b64(),
+  code: str(64),
+  requested_at: str(64),
+  signature: b64(),
+}) satisfies z.ZodType<Enrolment>;
 
 /** What `GET /api/aggregation/requests` returns (PROTOCOL.md 7); items are checked one by one. */
 export const OpenRequestsSchema = z.object({

@@ -1,10 +1,10 @@
-import { Kysely, PostgresDialect, sql, type ColumnType } from 'kysely';
+import { Kysely, PostgresDialect, sql, type ColumnType, type Generated } from 'kysely';
 import { Migrator, type Migration } from 'kysely/migration';
 import pg from 'pg';
 
 /**
- * Aggregator A's own database (ADR 0020 decision 2): nothing here is shared with the API or
- * with aggregator B. Only this directory talks to Postgres (.dependency-cruiser.cjs).
+ * An aggregator's own database (ADR 0020 decision 2): nothing here is shared with the API or
+ * with the other aggregator. Only this directory talks to Postgres (.dependency-cruiser.cjs).
  */
 
 export interface TakenRequestTable {
@@ -28,9 +28,28 @@ export interface SubmissionTable {
   received_at: Date;
 }
 
+export interface EnrolmentCodeTable {
+  code_hash: string;
+  owner_id: string;
+  issued_at: Date;
+  expires_at: Date;
+  used_at: ColumnType<Date | null, never, Date>;
+}
+
+export interface CertificateTable {
+  id: Generated<string>;
+  owner_id: string;
+  owner_kid: string;
+  code_hash: string;
+  issued_at: Date;
+  certificate: ColumnType<unknown, string, never>;
+}
+
 export interface AggregatorDatabase {
   taken_request: TakenRequestTable;
   submission: SubmissionTable;
+  enrolment_code: EnrolmentCodeTable;
+  certificate: CertificateTable;
 }
 
 /** `schema` puts every table in one schema: tests use a fresh one each run. */
@@ -88,7 +107,38 @@ const m0001: Migration = {
   },
 };
 
-const migrations: Record<string, Migration> = { '0001-aggregator': m0001 };
+/** B's enrolment records (PROTOCOL.md 5.3). A has the tables too, empty: one schema, two roles. */
+const m0002: Migration = {
+  async up(db) {
+    await sql`
+      CREATE TABLE enrolment_code (
+        code_hash  text PRIMARY KEY,
+        owner_id   text NOT NULL,
+        issued_at  timestamptz NOT NULL,
+        expires_at timestamptz NOT NULL,
+        used_at    timestamptz,
+        CHECK (expires_at > issued_at)
+      )`.execute(db);
+    await sql`
+      COMMENT ON TABLE enrolment_code IS
+        'One-time enrolment codes, stored as SHA-256 only (160 random bits each), single use, expiring (ADR 0020 decision 3)'
+    `.execute(db);
+    await sql`
+      CREATE TABLE certificate (
+        id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+        owner_id    text NOT NULL,
+        owner_kid   text NOT NULL,
+        code_hash   text NOT NULL UNIQUE REFERENCES enrolment_code,
+        issued_at   timestamptz NOT NULL,
+        certificate jsonb NOT NULL
+      )`.execute(db);
+  },
+};
+
+const migrations: Record<string, Migration> = {
+  '0001-aggregator': m0001,
+  '0002-enrolment': m0002,
+};
 
 /**
  * `schema` must be given when the tables live outside `public`: the migrator looks for its

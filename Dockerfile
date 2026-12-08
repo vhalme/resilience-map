@@ -15,13 +15,13 @@ COPY packages/domain/package.json packages/domain/
 COPY packages/crypto/package.json packages/crypto/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
-COPY services/aggregator-a/package.json services/aggregator-a/
+COPY services/aggregator/package.json services/aggregator/
 RUN pnpm install --frozen-lockfile --ignore-scripts
 
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps apps
-COPY services/aggregator-a services/aggregator-a
+COPY services/aggregator services/aggregator
 
 FROM base AS migrate
 CMD ["pnpm", "--filter", "@resmap/db", "migrate"]
@@ -31,10 +31,10 @@ USER node
 EXPOSE 3000
 CMD ["pnpm", "--filter", "@resmap/api", "start"]
 
-FROM base AS aggregator-a
+FROM base AS aggregator
 USER node
-EXPOSE 3201
-CMD ["pnpm", "--filter", "@resmap/aggregator-a", "start"]
+EXPOSE 3201 3202
+CMD ["pnpm", "--filter", "@resmap/aggregator", "start"]
 
 FROM base AS web
 RUN pnpm --filter @resmap/web build \

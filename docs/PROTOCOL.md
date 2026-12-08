@@ -190,8 +190,12 @@ A request that fails is not taken; the aggregator logs the code.
 
 The code exists for this `owner_id`, is unused and unexpired; `owner_kid` matches
 `owner_pub`; the enrolment verifies with `owner_pub`. On success B marks the code used and
-returns a certificate valid for one year. Every failure gives the same code,
-`enrolment_refused`, so the response does not say which owner ids have codes.
+returns a certificate valid for one year, from the moment it is issued. The signature is
+checked before the code is looked up, so a forged enrolment cannot use up an owner's code;
+using the code and recording the certificate happen at once, so a code yields at most one
+certificate. Every failure, a malformed body included, gives the same code,
+`enrolment_refused`, so the response does not say which owner ids have codes; B's own log
+records the reason. Attempts are limited per client address (429).
 
 ### 5.4 Aggregator, on a submission
 

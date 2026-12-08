@@ -113,9 +113,14 @@ service as A under another operator, superseding ADR 0007 (Kotlin B).
       vs close); dependency rules: imports only `packages/crypto`, only `src/postgres`
       talks to its database (2026-12-08). Container in compose; the stack-level run waits
       for the owner client
-- [ ] aggregator B: `services/aggregator-a` becomes `services/aggregator`, deployed as A
-      and B (party, keys, database, network from configuration); B adds enrolment and
-      certification (PROTOCOL.md 5.3), a codes CLI, rate limiting
+- [x] aggregator B: `services/aggregator-a` became `services/aggregator`, run as A or B
+      (`AGGREGATOR_PARTY`; keys, database, network from configuration); B holds the
+      certification key and A refuses to start with it; enrolment (PROTOCOL.md 5.3):
+      signature checked before the code, code used and certificate recorded in one
+      statement and transaction, one answer for every failure, limit per address;
+      `codes issue|list` CLI. Both parties pass the vectors; their results combine to the
+      vectors' total; a race test gives one certificate per code. B in compose with its own
+      database (host port 5439) and network (2026-12-08)
 - [ ] Compose: two aggregator databases on separate networks; reachability test;
       dashboards and alerts for the aggregators
 

@@ -99,8 +99,9 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
-  # Aggregator A (PROTOCOL.md, ADR 0020): its own Postgres on its own network, which neither
-  # the API nor aggregator B joins. The host port is for `pnpm test` and inspection only.
+  # Aggregators A and B (PROTOCOL.md, ADRs 0020 and 0021): one image, two parties, each with
+  # its own Postgres on its own network that neither the API nor the other aggregator joins.
+  # The databases' host ports are for `pnpm test` and inspection only.
   aggregator-a-db:
     image: postgres:17
     environment:
@@ -119,8 +120,9 @@ services:
       retries: 30
 
   aggregator-a:
-    build: { context: ., target: aggregator-a }
+    build: { context: ., target: aggregator }
     environment:
+      AGGREGATOR_PARTY: A
       AGGREGATOR_A_DATABASE_URL: postgres://${AGGREGATOR_A_DB_USER:-aggregator_a}:${AGGREGATOR_A_DB_PASSWORD:-aggregator_a_local}@aggregator-a-db:5432/aggregator_a
       HOST: 0.0.0.0
       PORT: '3201'
@@ -150,6 +152,63 @@ services:
           'node',
           '-e',
           "fetch('http://localhost:3201/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  aggregator-b-db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${AGGREGATOR_B_DB_USER:-aggregator_b}
+      POSTGRES_PASSWORD: ${AGGREGATOR_B_DB_PASSWORD:-aggregator_b_local}
+      POSTGRES_DB: aggregator_b
+    networks: [aggregator-b]
+    ports:
+      - '${AGGREGATOR_B_DB_PORT:-5439}:5432'
+    volumes:
+      - aggregator-b-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d aggregator_b']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  aggregator-b:
+    build: { context: ., target: aggregator }
+    environment:
+      AGGREGATOR_PARTY: B
+      AGGREGATOR_B_DATABASE_URL: postgres://${AGGREGATOR_B_DB_USER:-aggregator_b}:${AGGREGATOR_B_DB_PASSWORD:-aggregator_b_local}@aggregator-b-db:5432/aggregator_b
+      HOST: 0.0.0.0
+      PORT: '3202'
+      API_URL: http://api:3000
+      # Tokens are issued for the public issuer (KC_HOSTNAME); the container asks Keycloak
+      # by its service name
+      OIDC_TOKEN_URL: http://keycloak:8080/realms/resmap/protocol/openid-connect/token
+      AGGREGATOR_B_CLIENT_ID: aggregator-b
+      AGGREGATOR_B_CLIENT_SECRET: ${AGGREGATOR_B_CLIENT_SECRET:-aggregator-b-local-secret}
+      POLL_MS: ${AGGREGATOR_POLL_MS:-10000}
+      # Pinned: whom B trusts (ADR 0020); generated with `pnpm keys:dev`
+      AGGREGATOR_LIST: ${AGGREGATOR_LIST:-}
+      GOVERNMENT_PUBLIC_KEYS: ${GOVERNMENT_PUBLIC_KEYS:-}
+      AGGREGATOR_B_HPKE_PRIVATE: ${AGGREGATOR_B_HPKE_PRIVATE:-}
+      AGGREGATOR_B_SIGN_SEED: ${AGGREGATOR_B_SIGN_SEED:-}
+      AGGREGATOR_B_PEER_PRIVATE: ${AGGREGATOR_B_PEER_PRIVATE:-}
+      # B certifies owners (ADR 0020 decision 3); A never holds this key
+      CERTIFICATION_SEED: ${CERTIFICATION_SEED:-}
+    networks: [default, aggregator-b]
+    ports:
+      - '${AGGREGATOR_B_PORT:-3202}:3202'
+    depends_on:
+      aggregator-b-db: { condition: service_healthy }
+      api: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://localhost:3202/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
         ]
       interval: 3s
       timeout: 3s
@@ -214,9 +273,11 @@ services:
 networks:
   default: {}
   aggregator-a: {}
+  aggregator-b: {}
 
 volumes:
   aggregator-a-data:
+  aggregator-b-data:
   pgdata:
   promdata:
   lokidata:

@@ -1,7 +1,7 @@
-import type { Invitation, Request, Result } from '@resmap/crypto';
+import type { Certificate, Invitation, Request, Result } from '@resmap/crypto';
 
 /**
- * Aggregator A's storage (its own Postgres, ADR 0020 decision 2). The protocol core in
+ * An aggregator's storage (its own Postgres, ADR 0020 decision 2). The protocol core in
  * `aggregator.ts` uses only this interface; `postgres/store.ts` implements it, and the tests
  * run the same scenarios against an in-memory copy.
  *
@@ -56,4 +56,27 @@ export interface Store {
   /** Computed results the API has not acknowledged yet */
   unpostedResults(): Promise<Result[]>;
   markPosted(requestId: string, at: Date): Promise<void>;
+
+  // ---- Enrolment (B only, PROTOCOL.md 5.3, ADR 0020 decision 3) ----------------------
+
+  /** Stores a new one-time code, by its hash only. */
+  issueEnrolmentCode(c: {
+    codeHash: string;
+    ownerId: string;
+    issuedAt: Date;
+    expiresAt: Date;
+  }): Promise<void>;
+  /**
+   * Uses up the code if it exists for this owner, is unused and unexpired, and records the
+   * certificate `certify` makes, all at once: a code is never used up without a
+   * certificate, nor used twice. null if the code does not qualify.
+   */
+  redeemEnrolmentCode(
+    c: { codeHash: string; ownerId: string; at: Date },
+    certify: () => Certificate,
+  ): Promise<Certificate | null>;
+  /** Codes for the operator's overview: never the code itself, which is not stored. */
+  listEnrolmentCodes(): Promise<
+    { ownerId: string; issuedAt: Date; expiresAt: Date; usedAt: Date | null }[]
+  >;
 }

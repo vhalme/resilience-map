@@ -129,5 +129,59 @@ export function postgresStore(db: Kysely<AggregatorDatabase>): Store {
         .where('posted_at', 'is', null)
         .execute();
     },
+
+    async issueEnrolmentCode(c) {
+      await db
+        .insertInto('enrolment_code')
+        .values({
+          code_hash: c.codeHash,
+          owner_id: c.ownerId,
+          issued_at: c.issuedAt,
+          expires_at: c.expiresAt,
+        })
+        .execute();
+    },
+
+    redeemEnrolmentCode(c, certify) {
+      return db.transaction().execute(async (trx) => {
+        // One statement checks and uses the code, so two attempts cannot both succeed
+        const used = await trx
+          .updateTable('enrolment_code')
+          .set({ used_at: c.at })
+          .where('code_hash', '=', c.codeHash)
+          .where('owner_id', '=', c.ownerId)
+          .where('used_at', 'is', null)
+          .where('expires_at', '>', c.at)
+          .returning('code_hash')
+          .executeTakeFirst();
+        if (!used) return null;
+        const certificate = certify();
+        await trx
+          .insertInto('certificate')
+          .values({
+            owner_id: c.ownerId,
+            owner_kid: certificate.owner_kid,
+            code_hash: c.codeHash,
+            issued_at: c.at,
+            certificate: JSON.stringify(certificate),
+          })
+          .execute();
+        return certificate;
+      });
+    },
+
+    async listEnrolmentCodes() {
+      const rows = await db
+        .selectFrom('enrolment_code')
+        .select(['owner_id', 'issued_at', 'expires_at', 'used_at'])
+        .orderBy('issued_at')
+        .execute();
+      return rows.map((r) => ({
+        ownerId: r.owner_id,
+        issuedAt: r.issued_at,
+        expiresAt: r.expires_at,
+        usedAt: r.used_at,
+      }));
+    },
   };
 }

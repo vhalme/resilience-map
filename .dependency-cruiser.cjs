@@ -70,19 +70,19 @@ module.exports = {
       to: { path: '^services/' },
     },
     {
-      name: 'aggregator-a-is-independent',
+      name: 'aggregator-is-independent',
       comment:
-        'Aggregator A is a separate party with its own database (ADR 0020): it shares only the protocol core, never the API, its database code or its contracts.',
+        'The aggregator runs as a separate party with its own database (ADR 0020): it shares only the protocol core, never the API, its database code or its contracts.',
       severity: 'error',
-      from: { path: '^services/aggregator-a/' },
-      to: { path: '^(apps/|packages/(?!crypto/)|services/(?!aggregator-a/))' },
+      from: { path: '^services/aggregator/' },
+      to: { path: '^(apps/|packages/(?!crypto/)|services/(?!aggregator/))' },
     },
     {
-      name: 'aggregator-a-storage-in-one-place',
+      name: 'aggregator-storage-in-one-place',
       comment:
         'Only src/postgres (and the tests that inspect it) talk to its database; the protocol core sees the Store port.',
       severity: 'error',
-      from: { path: '^services/aggregator-a/(?!src/postgres/|test/)' },
+      from: { path: '^services/aggregator/(?!src/postgres/|test/)' },
       to: { path: '(^|node_modules/)(pg|kysely)(/|$)' },
     },
     {

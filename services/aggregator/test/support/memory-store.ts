@@ -1,4 +1,4 @@
-import type { Result } from '@resmap/crypto';
+import type { Certificate, Result } from '@resmap/crypto';
 import type { Store, StoredSubmission, TakenRequest } from '../../src/store.ts';
 
 /** The Store in memory, with the same rules as the Postgres one (both run the same tests). */
@@ -7,6 +7,11 @@ export function memoryStore(): Store {
     string,
     TakenRequest & { result: Result | null; posted: boolean; subs: Map<string, StoredSubmission> }
   >();
+  const codes = new Map<
+    string,
+    { ownerId: string; issuedAt: Date; expiresAt: Date; usedAt: Date | null }
+  >();
+  const certificates: Certificate[] = [];
   return {
     getRequest: (id) => {
       const r = requests.get(id);
@@ -63,5 +68,20 @@ export function memoryStore(): Store {
       if (r) r.posted = true;
       return Promise.resolve();
     },
+    issueEnrolmentCode: (c) => {
+      if (codes.has(c.codeHash)) return Promise.reject(new Error('duplicate code'));
+      codes.set(c.codeHash, { ...c, usedAt: null });
+      return Promise.resolve();
+    },
+    redeemEnrolmentCode: (c, certify) => {
+      const code = codes.get(c.codeHash);
+      if (!code || code.ownerId !== c.ownerId || code.usedAt || code.expiresAt <= c.at)
+        return Promise.resolve(null);
+      code.usedAt = c.at;
+      const certificate = certify();
+      certificates.push(certificate);
+      return Promise.resolve(certificate);
+    },
+    listEnrolmentCodes: () => Promise.resolve([...codes.values()]),
   };
 }

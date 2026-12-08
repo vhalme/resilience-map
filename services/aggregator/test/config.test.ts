@@ -3,7 +3,7 @@ import { httpApiClient } from '../src/api-client.ts';
 import { configFromEnv } from '../src/config.ts';
 import { tv, vectorEnv } from './support/vectors.ts';
 
-describe('starting aggregator A', () => {
+describe('starting an aggregator', () => {
   it('starts with the keys the aggregator list names', () => {
     const c = configFromEnv(vectorEnv('A'), 'A');
     expect(c.governmentPubs.has(tv.keys.government.kid)).toBe(true);
@@ -18,6 +18,13 @@ describe('starting aggregator A', () => {
       AGGREGATOR_A_PEER_PRIVATE: tv.keys.aggregators.B.peer_private,
     };
     expect(() => configFromEnv(peer, 'A')).toThrow(/peer/);
+  });
+
+  it('gives B the listed certification key, and A none', () => {
+    expect(configFromEnv(vectorEnv('B'), 'B').certification?.kid).toBe(tv.keys.certification.kid);
+    expect(configFromEnv(vectorEnv('A'), 'A').certification).toBeUndefined();
+    const wrong = { ...vectorEnv('B'), CERTIFICATION_SEED: tv.keys.government.seed };
+    expect(() => configFromEnv(wrong, 'B')).toThrow(/certification/);
   });
 
   it('refuses to start serving nobody', () => {

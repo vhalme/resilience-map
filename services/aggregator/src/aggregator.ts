@@ -2,8 +2,10 @@ import { createHash } from 'node:crypto';
 import {
   acceptSubmission,
   canonical,
+  certify,
   checkRequestForAggregator,
   deriveKAB,
+  enrolmentCodeHash,
   fromB64url,
   fromBytes8,
   kidOf,
@@ -13,7 +15,10 @@ import {
   SHARE_INFO,
   shareAad,
   signReceipt,
+  verifyEnrolment,
   verifyRequest,
+  type Certificate,
+  type Enrolment,
   type Invitation,
   type Party,
   type Receipt,
@@ -27,8 +32,9 @@ import type { AggregatorConfig } from './config.ts';
 import type { Store, StoredSubmission } from './store.ts';
 
 /**
- * Aggregator A's side of the protocol (PROTOCOL.md 5.2, 5.4): which requests it takes,
- * which submissions it accepts, and the result it computes after the deadline. The checks
+ * An aggregator's side of the protocol (PROTOCOL.md 5.2-5.4): which requests it takes,
+ * which submissions it accepts, the result it computes after the deadline, and for B, which
+ * owners it certifies. The checks
  * themselves are @resmap/crypto's, the same functions the test vectors pin; this class adds
  * the clock, the storage and the order of events.
  *
@@ -43,6 +49,11 @@ export interface Logger {
 
 export type SubmitOutcome = { ok: true; receipt: Receipt } | { ok: false; code: RejectCode };
 export type ConsiderOutcome = 'taken' | 'known' | RequestCode;
+export type EnrolOutcome =
+  { ok: true; certificate: Certificate } | { ok: false; code: 'enrolment_refused' };
+
+/** How long a certificate is valid (PROTOCOL.md 5.3) */
+export const CERTIFICATE_DAYS = 365;
 
 export class Aggregator {
   /** Refusals are kept in memory only, so a restart with new keys reconsiders them. */
@@ -55,6 +66,45 @@ export class Aggregator {
 
   get party(): Party {
     return this.deps.config.party;
+  }
+
+  /** B certifies owners; A holds no certification key (ADR 0020 decision 3). */
+  get certifies(): boolean {
+    return this.deps.config.certification !== undefined;
+  }
+
+  /**
+   * PROTOCOL.md 5.3. The signature is checked before the code is touched, so a forged
+   * enrolment cannot use up an owner's code. Every failure gives the same answer; the
+   * reason goes to B's own log only.
+   */
+  async enrol(e: Enrolment): Promise<EnrolOutcome> {
+    const { config, store, now, log } = this.deps;
+    const refused = (reason: string): EnrolOutcome => {
+      log.warn({ owner_id: e.owner_id, reason }, 'enrolment refused');
+      return { ok: false, code: 'enrolment_refused' };
+    };
+    const key = config.certification;
+    if (!key) return refused('this aggregator does not certify');
+    if (!verifyEnrolment(e)) return refused('enrolment does not verify');
+    const at = now();
+    const certificate = await store.redeemEnrolmentCode(
+      { codeHash: enrolmentCodeHash(e.code), ownerId: e.owner_id, at },
+      () =>
+        certify(
+          {
+            owner_id: e.owner_id,
+            owner_pub: fromB64url(e.owner_pub),
+            owner_kid: e.owner_kid,
+            valid_from: at.toISOString(),
+            valid_until: new Date(at.getTime() + CERTIFICATE_DAYS * 86_400_000).toISOString(),
+          },
+          key,
+        ),
+    );
+    if (!certificate) return refused('no unused, unexpired code for this owner');
+    log.info({ owner_id: e.owner_id, owner_kid: e.owner_kid }, 'owner certified');
+    return { ok: true, certificate };
   }
 
   /** PROTOCOL.md 5.2: takes a request if its issuer, aggregators and invitation check out. */

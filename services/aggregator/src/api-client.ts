@@ -4,7 +4,7 @@ import { OpenRequestsSchema } from './messages.ts';
 /**
  * Aggregator A's calls to the API (PROTOCOL.md 7, ADR 0020 decision 1). A opens every
  * connection: the API never calls in. It signs in with OAuth 2.0 client credentials as the
- * Keycloak service account `aggregator-a`, whose only role is `aggregator`.
+ * Keycloak service account `aggregator-a` or `aggregator-b`, whose only role is `aggregator`.
  */
 
 export interface OpenItem {
