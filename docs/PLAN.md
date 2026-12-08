@@ -21,9 +21,9 @@ protocol and test vectors are fixed.
       and evidence panel; base CSS (custom properties, semantic layout); Playwright smoke
       test with axe
 - [x] Decide ADR 0004 (graph storage)
-- [ ] Accept ADRs 0005-0007 or revise; write ADRs 0010-0014 (time and forecasting, owner
-      data per field, substitution, interface, supply network). 0005 accepted, 0007
-      superseded by 0021; 0010 written 2026-12-08 (no forecasting in the PoC)
+- [x] Accept ADRs 0005-0007 or revise; write ADRs 0010-0014. 0005 accepted, 0007
+      superseded by 0021; 0010 (no forecasting), 0011 (owner data per field), 0012
+      (substitution), 0013 (interface), 0014 (supply network) written 2026-12-08
 
 ## Phase 1 - Real data, C1 exposure
 
@@ -302,8 +302,8 @@ main/nightly with cost recorded; Commission press releases as the news source.
 ## Phase 9 - Polish
 
 - [ ] docs/DEMO.md: 5-minute demo script
-- [ ] ADR (next free number): production options for confidential aggregation (this protocol vs TEE vs
-      data-space federation), and the dominance-rule limitation
+- [x] ADR 0026 (proposed): production options for confidential aggregation (DAP, TEE, MPC,
+      data-space federation) and the dominance-rule limitation
 - [ ] Optional: differential privacy on aggregates
 
 ## Log
