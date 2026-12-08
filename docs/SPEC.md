@@ -189,8 +189,10 @@ Otherwise it appends one observation: subject the mapped site, field `stock`, ma
 p10 = p50 = p90 = the quantity, period = `as_of`, `received_at` = when we fetched it, basis
 `reported`, `synthetic` as the feed says, trust 0.8 (a company's own report; versioned),
 source = the reporting company via the platform (`company:<id>@platform`, kind `company`),
-and the consent reference in a new `consent_ref` column. Idempotent by `reading_id`. The
-run's counts (stored, and dropped per reason) go to the log and a metric. A reading never
+and the consent reference in a new `consent_ref` column. Idempotent by `reading_id` (stored
+as the observation's `external_id`, unique per source). The run's counts (stored, and
+dropped per reason) go to the log and are kept with the feed's cursor
+(`ingest_cursor.last_run`); a metric waits for telemetry in ingest. A reading never
 crosses without consent, whatever else is wrong with it: the consent check comes first.
 
 **Using a reading in a run: the age rule** (accepted 2026-12-08). A reading is
@@ -222,10 +224,10 @@ one. Saved runs record the readings they used. The site table and timeline show 
 and Time to Survive says which it rests on.
 
 Acceptance:
-- [ ] The platform's responses validate against `v1.yaml`; requests without the bearer key
+- [x] The platform's responses validate against `v1.yaml`; requests without the bearer key
       get 401; pages are stable for a cursor (Kotlin tests). Ingest parses the contract's
       examples (pytest).
-- [ ] Ingest stores consented, mapped readings as above and drops the rest with their
+- [x] Ingest stores consented, mapped readings as above and drops the rest with their
       reason; no reading without consent reaches the database (test against Postgres);
       re-running adds nothing.
 - [ ] Rule tests: latest reading by `as_of` among those received by T; half-width 5% at

@@ -19,7 +19,7 @@ SELECT append_observation(
   %(p10)s, %(p50)s, %(p90)s, %(unit)s,
   %(period_start)s, %(period_end)s, %(period_from_source)s,
   %(received_at)s, %(source_id)s, %(trust)s::real, %(basis)s,
-  %(synthetic)s, %(request_id)s
+  %(synthetic)s, %(request_id)s, %(consent_ref)s, %(external_id)s
 )
 """
 

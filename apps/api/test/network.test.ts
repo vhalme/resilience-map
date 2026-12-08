@@ -56,6 +56,8 @@ const obs = (subject: string, kg: number, synthetic: boolean): Observation => ({
   basis: 'reported',
   synthetic,
   request_id: null,
+  consent_ref: null,
+  external_id: null,
   created_at: new Date('2026-11-27T00:00:00Z'),
 });
 

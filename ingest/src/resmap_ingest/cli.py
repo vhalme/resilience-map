@@ -1,4 +1,5 @@
-"""resmap-ingest comext --from 202301 --to 202609 [--cache DIR] | resmap-ingest usgs"""
+"""resmap-ingest comext --from 202301 --to 202609 [--cache DIR] | usgs | synthetic |
+platform-inventory"""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ from pathlib import Path
 
 import psycopg
 
-from . import comext, synthetic, usgs
+from . import comext, platform, synthetic, usgs
 from .db import append_all, ensure_source
 
 
@@ -34,12 +35,31 @@ def main(argv: list[str] | None = None) -> int:
     )
     sub.add_parser("usgs", help="World gallium production and capacity (USGS MCS 2026)")
     sub.add_parser("synthetic", help="Synthetic site layer for Germany (SPEC C1a)")
+    pi = sub.add_parser(
+        "platform-inventory",
+        help="Consented site stock from the corporate platform stand-in (SPEC C2a)",
+    )
+    pi.add_argument("--url", default=os.environ.get("PLATFORM_URL", "http://localhost:3400"))
     args = parser.parse_args(argv)
 
     url = os.environ.get("DATABASE_URL")
     if not url:
         print("DATABASE_URL is not set", file=sys.stderr)
         return 2
+
+    if args.command == "platform-inventory":
+        key = os.environ.get("PLATFORM_API_KEY")
+        if not key:
+            print("PLATFORM_API_KEY is not set (pnpm keys:dev)", file=sys.stderr)
+            return 2
+        scope = os.environ.get("PLATFORM_CONSENT_SCOPE", platform.DEFAULT_SCOPE)
+        with psycopg.connect(url) as conn:
+            sites = platform.site_mappings(conn, platform.read_mapping())
+            s = platform.run(conn, platform.http_fetch(args.url, key), sites, scope)
+        dropped = ", ".join(f"{k} {v}" for k, v in sorted(s.dropped.items())) or "none"
+        print(f"platform-inventory: {s.stored} stored, {s.already_had} already had")
+        print(f"  dropped: {dropped}")
+        return 0
 
     if args.command == "synthetic":
         with psycopg.connect(url) as conn:

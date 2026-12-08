@@ -1,0 +1,3 @@
+platform_site_id,node_id,reviewed_by,reviewed_on,note
+PS-1001,site:demo-ww-a,vova,2026-12-08,Demo Wafer Works plant A: same company and plant name on both sides
+PS-1002,site:demo-ww-b,vova,2026-12-08,Demo Wafer Works plant B: same company and plant name on both sides

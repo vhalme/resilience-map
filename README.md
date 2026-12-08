@@ -29,6 +29,7 @@ cd ingest
 uv run resmap-ingest comext --from 202101 --to 202609   # real data, ~1-2 min a month
 uv run resmap-ingest usgs                               # production and capacity
 uv run resmap-ingest synthetic                          # synthetic site layer (Germany)
+uv run resmap-ingest platform-inventory                 # consented site stock from the platform stand-in
 cd ..
 open http://localhost:8088
 ```

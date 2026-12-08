@@ -39,6 +39,10 @@ class NewObservation:
     basis: Basis
     synthetic: bool
     request_id: str | None = None
+    # The owner's consent the figure crossed under (ADR 0021 decision 6)
+    consent_ref: str | None = None
+    # The source's own id for the item: the same item is stored once (migration 0010)
+    external_id: str | None = None
 
     def __post_init__(self) -> None:
         if not (self.p10 <= self.p50 <= self.p90):

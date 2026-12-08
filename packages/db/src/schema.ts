@@ -31,6 +31,10 @@ export interface ObservationTable {
   basis: 'reported' | 'derived' | 'inferred';
   synthetic: boolean;
   request_id: string | null;
+  /** The owner's consent the figure crossed under (ADR 0021) */
+  consent_ref: string | null;
+  /** The source's own id for the item (a platform reading id) */
+  external_id: string | null;
   created_at: Generated<Date>;
 }
 

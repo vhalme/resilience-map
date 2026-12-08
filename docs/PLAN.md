@@ -147,8 +147,13 @@ consent for the deployment cross.
       responses against it, with a control that broken responses are caught; in
       `pnpm check` and CI; Compose service on its own network, host port 3400
       (2026-12-08). Telemetry for it is not wired yet
-- [ ] `resmap-ingest platform-inventory`: site mapping we hold, source = reporting company,
-      platform as channel; drops and counts readings without consent (test)
+- [x] `resmap-ingest platform-inventory`: consent checked first, then the reviewed site
+      mapping (`ingest/mappings/platform-sites.csv`), then units; source = the reporting
+      company via the platform; migration 0010 adds `consent_ref`, `external_id` (a reading
+      is stored once however often fetched) and `ingest_cursor` (one transaction per page
+      with its cursor). Tests: the contract's examples, consent first, and against Postgres
+      that nothing unconsented is stored and a re-read adds nothing. Live: 11 readings for
+      plant A stored, 22 dropped (2026-12-08)
 - [ ] Scenario and screens use the readings; which sites have reported stock is visible
 
 ## Phase 6 - Owner client (Electron)

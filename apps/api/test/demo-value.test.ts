@@ -26,6 +26,8 @@ const stored: Observation = {
   basis: 'inferred',
   synthetic: true,
   request_id: null,
+  consent_ref: null,
+  external_id: null,
   created_at: new Date('2026-11-20T08:00:00Z'),
 };
 

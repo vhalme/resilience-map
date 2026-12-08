@@ -92,6 +92,8 @@ const obs = (subject: string, month: string): Observation => ({
   basis: 'reported',
   synthetic: subject.includes('site:'),
   request_id: null,
+  consent_ref: null,
+  external_id: null,
   created_at: new Date('2026-11-27T00:00:00Z'),
 });
 

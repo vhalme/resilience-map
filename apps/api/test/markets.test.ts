@@ -29,6 +29,8 @@ function obs(origin: string, destination: string, kg: number, month = '2026-09')
     basis: 'reported',
     synthetic: false,
     request_id: null,
+    consent_ref: null,
+    external_id: null,
     created_at: new Date('2026-11-27T00:00:00Z'),
   };
 }

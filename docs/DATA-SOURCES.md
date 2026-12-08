@@ -20,6 +20,7 @@ Last review: 2026-11-27 (official pages; quotes kept in the review notes below).
 | NATO list of defence-critical raw materials | Context for the scenario | nato.int | Public statement; cite, don't redistribute | to check |
 | UN **Comtrade** | Alternative trade source | Free API, 500 calls/day | Restrictions on re-dissemination of raw data. **Prefer BACI** | avoid |
 | Official news / press releases (MOFCOM, Commission) | C6 alerts, event dating | Official sites / RSS | Check per site | to check |
+| Corporate supply-chain platform, **synthetic stand-in** (`services/platform`, ADR 0021) | Site stock reported by its customers (SPEC C2a) | Our own Kotlin service, `GET /v1/inventory-readings`, bearer key; contract `protocol/platform-api/v1.yaml` | Not a public source and not real data: every reading is generated, flagged synthetic, about "Demo" companies only. In production, customers' data crosses only under their recorded consent (ADR 0021 decision 6) | synthetic |
 
 ## Product codes (checked 2026-11-27)
 
