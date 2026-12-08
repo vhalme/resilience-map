@@ -10,7 +10,7 @@ import { _electron as electron, chromium, expect, test } from '@playwright/test'
 
 test.skip(!process.env.OWNER_LIVE, 'needs the Compose stack and OWNER_LIVE=1');
 
-test('signs in as the organisation and enrols with a code from B', async () => {
+test('signs in, enrols with a code from B, and answers a request through A and B', async () => {
   const app = await electron.launch({
     args: [new URL('../out/main/index.js', import.meta.url).pathname],
     env: {
@@ -63,6 +63,16 @@ test('signs in as the organisation and enrols with a code from B', async () => {
     await expect(
       page.getByText(/Certified by the statistical office \(aggregator B\) until/),
     ).toBeVisible();
+
+    // The inbox: the request inviting Demo Radar Systems, checked against the pinned keys
+    const request = page.getByRole('listitem').filter({ hasText: 'Legal basis' }).first();
+    await expect(request.getByText('What will be published')).toBeVisible();
+    await expect(request.getByText(/^Refused/)).toHaveCount(0);
+    await request.getByLabel(/Your answer|New answer/).fill('412.5');
+    await request.getByRole('button', { name: 'Send answer' }).click();
+    await expect(request.getByText('Sent. Both aggregators confirmed receipt.')).toBeVisible();
+    await expect(request.getByText(/Aggregator A: /)).toBeVisible();
+    await expect(request.getByText(/Aggregator B: /)).toBeVisible();
   } finally {
     await app.close();
   }

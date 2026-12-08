@@ -420,14 +420,16 @@ so a demo reaches k answers.
 Acceptance:
 - [x] The API's owner inbox returns only requests inviting the caller's organisation, and
       never an invitation (tests).
-- [ ] The client refuses a request that fails PROTOCOL.md 5.1 (unsigned, altered, or naming
+- [x] The client refuses a request that fails PROTOCOL.md 5.1 (unsigned, altered, or naming
       an aggregator not on its list), on the protocol test vectors (test).
-- [ ] Enrolment with a valid code gives a certificate the aggregators accept; the private
+- [x] Enrolment with a valid code gives a certificate the aggregators accept; the private
       key is stored only encrypted (tests).
-- [ ] No plaintext value leaves the main process: every outgoing request captured in a
+- [x] No plaintext value leaves the main process: every outgoing request captured in a
       test contains no value or share in the clear.
-- [ ] Both receipts verify with the aggregators' listed keys and are kept.
-- [ ] Playwright drives the packaged app (`pnpm e2e`, stubbed services).
+- [x] Both receipts verify with the aggregators' listed keys and are kept.
+- [x] Playwright drives the packaged app (`pnpm e2e`, stubbed services): the security
+      settings from inside the window; the whole flow (sign in, enrol, answer, receipts)
+      is driven against the running stack by `e2e:live`.
 - [ ] Full stack (`pnpm e2e:stack`): analyst request -> client answer + synthetic owners ->
       deadline -> both results -> combined total on the request, or suppressed below k.
 

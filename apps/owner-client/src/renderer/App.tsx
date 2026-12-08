@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Status } from '../shared/api.ts';
+import { Inbox } from './Inbox.tsx';
 
 const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' });
 
@@ -81,6 +82,9 @@ export function App() {
                   system keychain, and never leaves it.
                 </p>
               </section>
+            ) : null}
+            {status.certificate ? (
+              <Inbox />
             ) : (
               <section aria-labelledby="enrol">
                 <h2 id="enrol">Enrol this computer</h2>

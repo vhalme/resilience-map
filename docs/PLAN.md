@@ -199,8 +199,14 @@ process; tests stubbed and full stack; synthetic owner generator.
       network blocked, no new windows); `pnpm --filter @resmap/owner-client e2e:live`
       against the stack: real Keycloak login and real enrolment at B (2026-12-08).
       Unsigned macOS build (no Developer ID): signing and notarisation for a release
-- [ ] Inbox (5.1 checks, legal basis, what will be published), answer (split, encrypt,
-      sign, send to A and B), receipts; the outgoing-payload test; Playwright on the app
+- [x] Inbox (5.1 checks against the pinned keys; issuer named by the pinned key; legal
+      basis, unit and maximum, deadline, what will be published), answer (scale, split,
+      encrypt, sign, send to A and B in the main process; receipts verified against the
+      listed keys and kept; told to send again if only one aggregator took it). Tests: the
+      request vectors; every outgoing byte captured with aggregators running the real 5.4
+      checks, no value or share in any encoding; forged receipts; invalid answers send
+      nothing. Live (`e2e:live`): radar signs in, enrols, answers the GaAs request; A and B
+      each hold one ciphertext (2026-12-08)
 - [ ] Synthetic owner generator; `pnpm e2e:stack` on Compose; CI job
 
 ## Phase 7 - Deployment (Kubernetes, Terraform, CD)

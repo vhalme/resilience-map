@@ -56,7 +56,7 @@ test('the window has no Node and only the preload’s functions', async () => {
   expect(seen).toEqual({
     require: 'undefined',
     process: 'undefined',
-    owner: ['enrol', 'login', 'status'],
+    owner: ['answer', 'enrol', 'listRequests', 'login', 'receipts', 'status'],
   });
 });
 

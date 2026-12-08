@@ -2,11 +2,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electron';
-import { CHANNELS, type Result, type Status } from '../shared/api.ts';
+import type { Receipt, Request } from '@resmap/crypto';
+import { CHANNELS, type ReceiptView, type Result, type Status } from '../shared/api.ts';
+import { answer } from './answer.ts';
 import { login, type Session } from './auth.ts';
 import { ConfigFile, configFrom, configFromEnv, type OwnerConfig } from './config.ts';
 import { enrol } from './enrol.ts';
+import { fetchInbox } from './inbox.ts';
 import { KeyStore } from './keys.ts';
+import { ReceiptStore } from './receipts.ts';
 
 /**
  * The owner client's main process (SPEC C8, ADR 0022 decision 4): it holds the key, does
@@ -33,7 +37,17 @@ function loadConfig(): { config: OwnerConfig | null; error: string | null } {
 
 const { config, error: configError } = loadConfig();
 const keys = new KeyStore(join(app.getPath('userData'), 'keys'), safeStorage);
+const receipts = new ReceiptStore(join(app.getPath('userData'), 'receipts'));
 let signedIn: Session | null = null;
+/** Requests that passed every check at the last listing: the only ones answer() takes */
+let answerable = new Map<string, Request>();
+
+const receiptView = (r: Receipt): ReceiptView => ({
+  requestId: r.request_id,
+  party: r.party,
+  submissionId: r.submission_id,
+  receivedAt: r.received_at,
+});
 
 async function status(): Promise<Status> {
   let certificate: Status['certificate'] = null;
@@ -90,6 +104,49 @@ ipcMain.handle(CHANNELS.enrol, async (_e, code: unknown): Promise<Result<Status>
     return failure(err);
   }
 });
+
+ipcMain.handle(CHANNELS.listRequests, async () => {
+  if (!config || !signedIn) return { ok: false, error: 'Sign in first.' };
+  try {
+    const checked = await fetchInbox({
+      config,
+      accessToken: await signedIn.accessToken(),
+      now: new Date(),
+    });
+    answerable = new Map(
+      checked.flatMap((c) => (c.request && c.item.open ? [[c.item.requestId, c.request]] : [])),
+    );
+    return { ok: true, value: checked.map((c) => c.item) };
+  } catch (err) {
+    return failure(err);
+  }
+});
+
+ipcMain.handle(CHANNELS.answer, async (_e, requestId: unknown, value: unknown) => {
+  if (!config || !signedIn) return { ok: false, error: 'Sign in first.' };
+  if (typeof requestId !== 'string' || typeof value !== 'string' || value.length > 40)
+    return { ok: false, error: 'No answer given.' };
+  const request = answerable.get(requestId);
+  if (!request) return { ok: false, error: 'This request cannot be answered (refused or closed).' };
+  try {
+    const r = await answer({
+      request,
+      typedValue: value,
+      organisation: signedIn.organisation,
+      keys,
+      config,
+      now: () => new Date(),
+    });
+    if (r.receipts.length > 0) await receipts.add(signedIn.organisation, r.receipts);
+    return r.ok ? { ok: true, value: r.receipts.map(receiptView) } : { ok: false, error: r.error };
+  } catch (err) {
+    return failure(err);
+  }
+});
+
+ipcMain.handle(CHANNELS.receipts, async () =>
+  signedIn ? (await receipts.list(signedIn.organisation)).map(receiptView) : [],
+);
 
 /** Every window: no new windows, no navigation away, no permissions (camera, location...) */
 app.on('web-contents-created', (_e, contents) => {

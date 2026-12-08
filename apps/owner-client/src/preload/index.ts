@@ -9,6 +9,9 @@ const api: OwnerApi = {
   status: () => ipcRenderer.invoke(CHANNELS.status),
   login: () => ipcRenderer.invoke(CHANNELS.login),
   enrol: (code) => ipcRenderer.invoke(CHANNELS.enrol, code),
+  listRequests: () => ipcRenderer.invoke(CHANNELS.listRequests),
+  answer: (requestId, value) => ipcRenderer.invoke(CHANNELS.answer, requestId, value),
+  receipts: () => ipcRenderer.invoke(CHANNELS.receipts),
 };
 
 contextBridge.exposeInMainWorld('owner', api);
