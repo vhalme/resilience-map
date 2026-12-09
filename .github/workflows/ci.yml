@@ -69,6 +69,11 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Migrate the test database
         run: pnpm db:migrate
+      # The synthetic site layer's companies and sites, without volumes (no Comext download):
+      # the platform mapping tests check against these sites
+      - name: Seed the synthetic site structure
+        working-directory: ingest
+        run: uv run resmap-ingest synthetic --structure-only
       # Database tests (TypeScript and Python) are skipped when DATABASE_URL is unset; here
       # it is always set, so `pnpm check` runs them against real Postgres.
       - run: pnpm check
@@ -119,6 +124,8 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      # scripts/e2e-stack.sh seeds the synthetic site structure with the Python ingest
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: pnpm install --frozen-lockfile
       # Throwaway keys for this run only: local-development values plus fresh protocol keys
       - run: cp .env.example .env && pnpm keys:dev

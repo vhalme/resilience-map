@@ -34,7 +34,12 @@ def main(argv: list[str] | None = None) -> int:
         help="keep downloaded archives (30-45 MB each); deleted after loading by default",
     )
     sub.add_parser("usgs", help="World gallium production and capacity (USGS MCS 2026)")
-    sub.add_parser("synthetic", help="Synthetic site layer for Germany (SPEC C1a)")
+    sy = sub.add_parser("synthetic", help="Synthetic site layer for Germany (SPEC C1a)")
+    sy.add_argument(
+        "--structure-only",
+        action="store_true",
+        help="companies, sites and edges without volumes; needs no Comext months (CI)",
+    )
     pi = sub.add_parser(
         "platform-inventory",
         help="Consented site stock from the corporate platform stand-in (SPEC C2a)",
@@ -79,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "synthetic":
         with psycopg.connect(url) as conn:
-            p = synthetic.generate(conn)
+            p = synthetic.generate(conn, structure_only=args.structure_only)
             print(
                 f"synthetic: {len(p.nodes)} nodes, {len(p.edges)} edges, {len(p.observations)} obs"
             )

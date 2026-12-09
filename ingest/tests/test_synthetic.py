@@ -104,3 +104,28 @@ def test_generate_is_reconciled_and_idempotent():
         assert imports == 6  # the fixture's CN -> DE flow
         assert draws == pytest.approx(0.6 * imports)
         assert generated == 8  # 8 edges x 1 month, once despite two runs
+
+
+@pytest.mark.skipif(not URL, reason="DATABASE_URL not set")
+def test_structure_only_needs_no_comext_and_writes_no_volumes():
+    tag = uuid.uuid4().hex[:8]
+    base = f"testga{tag}"  # a base with no loaded months: the full run would refuse it
+    with psycopg.connect(URL) as conn:  # type: ignore[arg-type]
+        with pytest.raises(RuntimeError):
+            synthetic.generate(conn, base=base, country="XT", tag=f"{tag}-")
+        synthetic.generate(conn, base=base, country="XT", tag=f"{tag}-", structure_only=True)
+        synthetic.generate(conn, base=base, country="XT", tag=f"{tag}-", structure_only=True)
+
+        # The confidential-request target group (as the API reads it) is populated
+        wafer_users = conn.execute(
+            "SELECT DISTINCT n.company_id FROM node n "
+            "JOIN site_material sm ON sm.site_id = n.id "
+            "WHERE n.kind = 'site' AND n.id LIKE %s AND sm.material_id = 'gaas_wafer'",
+            (f"site:{tag}-%",),
+        ).fetchall()
+        volumes = conn.execute(
+            "SELECT count(*) FROM observation WHERE subject_id LIKE %s",
+            (f"%site:{tag}-%",),
+        ).fetchone()
+        assert len(wafer_users) == 3
+        assert volumes == (0,)

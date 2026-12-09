@@ -12,7 +12,7 @@ Identifiers take a `tag` so tests can run on their own copy without touching rea
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 import psycopg
 
@@ -198,10 +198,22 @@ def read_base(conn: psycopg.Connection, base: str, country: str) -> Base:
 
 
 def generate(
-    conn: psycopg.Connection, base: str = "gallium", country: str = "DE", tag: str = ""
+    conn: psycopg.Connection,
+    base: str = "gallium",
+    country: str = "DE",
+    tag: str = "",
+    structure_only: bool = False,
 ) -> Plan:
-    b = read_base(conn, base, country)
-    p = plan(base, country, b.total_kg / len(b.months), b.months, b.published, tag)
+    """`structure_only` writes the companies, sites and edges without any volumes, so it
+    needs no Comext months: enough for the confidential-request flow (whose target groups
+    are sites and their materials) on a fresh stack, e.g. the CI full loop. A later full
+    run adds the volumes to the same rows."""
+    if structure_only:
+        # No months, so no observations: the average and the date are never used.
+        p = plan(base, country, 0.0, [], datetime.now(UTC), tag)
+    else:
+        b = read_base(conn, base, country)
+        p = plan(base, country, b.total_kg / len(b.months), b.months, b.published, tag)
     with conn.transaction():
         ensure_source(conn, SOURCE)
         ensure_materials(conn, [Material(base, base, "commodity", "kg"), WAFER, AMPLIFIER])
