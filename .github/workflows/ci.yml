@@ -139,8 +139,19 @@ jobs:
         env:
           XDG_CURRENT_DESKTOP: GNOME
         run: |
+          cat > "$RUNNER_TEMP/keychain.cjs" <<'EOF'
+          // Fails fast, naming the backend, if Electron cannot encrypt the owner's key
+          const { app, safeStorage } = require('electron');
+          app.whenReady().then(() => {
+            const ok = safeStorage.isEncryptionAvailable();
+            console.log(`keychain: ${safeStorage.getSelectedStorageBackend()}, available: ${ok}`);
+            app.exit(ok ? 0 : 1);
+          });
+          EOF
           dbus-run-session -- bash -c '
+            set -e
             echo -n ci | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            xvfb-run --auto-servernum pnpm --filter @resmap/owner-client exec electron "$RUNNER_TEMP/keychain.cjs"
             xvfb-run --auto-servernum pnpm e2e:stack'
       - if: failure()
         run: docker compose logs --no-color api aggregator-a aggregator-b | tail -200
