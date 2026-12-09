@@ -45,7 +45,7 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: pnpm install --frozen-lockfile
       # Throwaway keys for this run only: local-development values plus fresh protocol keys
       - run: cp .env.example .env && pnpm keys:dev

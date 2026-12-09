@@ -52,7 +52,7 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       # The Helm chart (ADR 0023), checked by `pnpm check:chart`
       - uses: azure/setup-helm@v5
       # Terraform (ADR 0023), checked by `pnpm check:terraform`: format and validate
