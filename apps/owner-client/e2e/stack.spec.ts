@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -9,6 +9,7 @@ import {
   expect,
   test,
   type APIRequestContext,
+  type Page,
 } from '@playwright/test';
 
 // SPEC C8 acceptance, the whole loop on the Compose stack (`pnpm e2e:stack`, which starts
@@ -98,8 +99,9 @@ test('an analyst asks, owners answer, the total is released or suppressed', asyn
       ELECTRON_RENDERER_URL: '',
     },
   });
+  let page: Page | undefined;
   try {
-    const page = await app.firstWindow();
+    page = await app.firstWindow();
     const signInUrl = new Promise<string>((resolve) =>
       app.process().stdout!.on('data', (chunk: Buffer) => {
         const m = /OPEN_BROWSER (\S+)/.exec(chunk.toString());
@@ -142,6 +144,17 @@ test('an analyst asks, owners answer, the total is released or suppressed', asyn
       await item.getByRole('button', { name: 'Send answer' }).click();
       await expect(item.getByText('Sent. Both aggregators confirmed receipt.')).toBeVisible();
     }
+  } catch (err) {
+    // The owner client's window, for the diagnosis: the error context shows another page
+    if (page) {
+      await page.screenshot({ path: test.info().outputPath('owner-client.png') }).catch(() => {});
+      const text = await page
+        .locator('body')
+        .innerText()
+        .catch((e: unknown) => String(e));
+      await writeFile(test.info().outputPath('owner-client.txt'), text);
+    }
+    throw err;
   } finally {
     await app.close();
   }
