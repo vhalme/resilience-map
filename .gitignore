@@ -38,3 +38,6 @@ data/synthetic-owners/
 *.tfstate.*
 *.tfvars
 infra/terraform/envs/*/kubeconfig
+
+# Private notes about the application; kept out of git
+docs/CONTEXT.md

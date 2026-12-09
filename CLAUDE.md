@@ -26,7 +26,8 @@ here reflects inside knowledge of Prewave.
 ## Read before working
 
 1. `docs/posting.md` - the job ad, verbatim. Every design choice should trace to it.
-2. `docs/CONTEXT.md` - why this exists, who sees it, timeline, how it will be presented.
+2. `docs/CONTEXT.md` - why this exists, who sees it, timeline, how it will be presented
+   (private, local only: git-ignored, may be absent).
 3. `docs/DOMAIN.md` - the policy setting, users, existing tools, the gap, Prewave's assets.
 4. `docs/SPEC.md` - what to build: capabilities, screens, data model, acceptance criteria.
 5. `docs/ARCHITECTURE.md` - stack, modules, the confidential-data layer, identity and audit.
